@@ -1741,7 +1741,7 @@
 
     <!-- Dedicated Full-Screen Title Screen -->
     <div id="splash-screen">
-      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 2.6</span></div>
+      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 2.9</span></div>
       <h1 class="splash-logo">⚡ シナジー・ユナイト</h1>
       <p class="splash-sub">3レーンを駆け抜け、ランダム3択のスキルを組み合わせて最強のシナジーを作ろう！</p>
       <div id="splash-trio" class="splash-trio"></div>
@@ -1839,7 +1839,7 @@
     <!-- Online 1v1 + CPU Room Modal (PeerJS P2P) -->
     <div id="online-modal" class="overlay hidden" style="z-index:48">
       <div class="modal-card" style="max-width:560px">
-        <h2 class="draft-title">🌐 オンライン対戦（1v1＋CPU） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 2.6</span></h2>
+        <h2 class="draft-title">🌐 オンライン対戦（1v1＋CPU） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 2.9</span></h2>
         <p class="draft-sub">6ケタのルームコードで友達と直接対戦！残り4体はCPUが自動で参戦します。<br><span style="font-size:11px;color:#94a3b8;">※現在選択中のキャラがあなたの使用キャラになります（ホスト＝青 / ゲスト＝赤）</span></p>
 
         <div class="online-grid">
@@ -2315,6 +2315,12 @@
         this.tone(125, 0.45, "sawtooth", 0.24, -45);
         this.noiseBurst(0.35, 900, 0.22, 0.8, 280);
         this.tone(190, 0.5, "sawtooth", 0.2, 70, 0.16);
+      }
+      speedBoost() {
+        if (this.muted || !this.ctx) return;
+        this.noiseBurst(0.16, 1800, 0.14, 1.8, 3600);
+        this.tone(520, 0.14, "sine", 0.09, 360);
+        this.tone(780, 0.12, "triangle", 0.06, 280, 0.04);
       }
       initBgm() {
         if (this.bgmAudio) return this.bgmAudio;
@@ -3540,9 +3546,17 @@
       { x: 1200, y: 490, kind: "big" }, { x: 1200, y: 870, kind: "big" },
     ];
 
+    const JUMP_PAD_CHARGE_TIME = 0.75;
     const JUMP_PADS = [
-      { team: "blue", x: 205, y: 680, r: 34, tx: 710, ty: 680, cd: 0 },
-      { team: "red",  x: WORLD_W - 205, y: 680, r: 34, tx: WORLD_W - 710, ty: 680, cd: 0 },
+      // Mid lane
+      { team: "blue", x: 205, y: 680,  r: 34, tx: 710, ty: 680,  cd: 0 },
+      { team: "red",  x: WORLD_W - 205, y: 680,  r: 34, tx: WORLD_W - 710, ty: 680,  cd: 0 },
+      // Top lane
+      { team: "blue", x: 380, y: 270,  r: 34, tx: 720, ty: 270,  cd: 0 },
+      { team: "red",  x: WORLD_W - 380, y: 270,  r: 34, tx: WORLD_W - 720, ty: 270,  cd: 0 },
+      // Bottom lane
+      { team: "blue", x: 380, y: 1090, r: 34, tx: 720, ty: 1090, cd: 0 },
+      { team: "red",  x: WORLD_W - 380, y: 1090, r: 34, tx: WORLD_W - 720, ty: 1090, cd: 0 },
     ];
     const SPEED_PADS = [
       { x: 780,  y: 270,  r: 42, dir: 1 },
@@ -3578,7 +3592,7 @@
     // =========================================================================
     // GAME STATE
     // =========================================================================
-    const APP_VERSION = "2.6";
+    const APP_VERSION = "2.9";
     let selectedHeroId = "flamia";
     let rafId = null;
     let lastTime = 0;
@@ -3666,6 +3680,7 @@
         stunTimer: 0,
         stunImmuneTimer: 0,
         hasteTimer: 0,
+        speedPadTimer: 0,
         emberTrailTimer: 0,
         dashTimer: 0, dashVx: 0, dashVy: 0,
         scoreProg: 0,
@@ -5730,7 +5745,7 @@
       const dy = ty - h.y;
       const d = Math.hypot(dx, dy);
       if (d > 4) {
-        const spd = h.spd * (h.slowTimer > 0 ? 0.78 : 1) * (h.hasteTimer > 0 ? 1.25 : 1);
+        const spd = h.spd * (h.slowTimer > 0 ? 0.78 : 1) * ((h.hasteTimer > 0 || h.speedPadTimer > 0) ? 1.25 : 1);
         h.x += (dx / d) * spd * dt;
         h.y += (dy / d) * spd * dt;
         h.angle = Math.atan2(dy, dx);
@@ -5844,7 +5859,7 @@
           if (touch.joyActive) { pmx = touch.dx; pmy = touch.dy; }
           const pmag = Math.hypot(pmx, pmy);
           if (pmag > 0.05) {
-            const pspd = state.player.spd * (state.player.slowTimer > 0 ? 0.78 : 1) * (state.player.hasteTimer > 0 ? 1.25 : 1);
+            const pspd = state.player.spd * (state.player.slowTimer > 0 ? 0.78 : 1) * ((state.player.hasteTimer > 0 || state.player.speedPadTimer > 0) ? 1.25 : 1);
             state.player.x += (pmx / Math.max(1, pmag)) * pspd * dt;
             state.player.y += (pmy / Math.max(1, pmag)) * pspd * dt;
             state.player.angle = Math.atan2(pmy, pmx);
@@ -5990,9 +6005,11 @@
         h.stunTimer = Math.max(0, h.stunTimer - dt);
         h.stunImmuneTimer = Math.max(0, (h.stunImmuneTimer || 0) - dt);
         h.hasteTimer = Math.max(0, h.hasteTimer - dt);
+        h.speedPadTimer = Math.max(0, (h.speedPadTimer || 0) - dt);
         h.combatTimer = Math.max(0, h.combatTimer - dt);
         h.invulnTimer = Math.max(0, h.invulnTimer - dt);
         h.jumpPadCd = Math.max(0, h.jumpPadCd - dt);
+        h.speedPadCd = Math.max(0, (h.speedPadCd || 0) - dt);
         if (state.mode !== "training" && !h.isDummy && h.lv < 12) {
           const avgLv = state.heroes.reduce((s, x) => s + x.lv, 0) / Math.max(1, state.heroes.length);
           const passiveXpRate = h.lv < avgLv - 0.5 ? 3.8 : 2.2;
@@ -6085,7 +6102,7 @@
 
             const mag = Math.hypot(mx, my);
             if (mag > 0.05) {
-              const spd = h.spd * (h.slowTimer > 0 ? 0.78 : 1) * (h.hasteTimer > 0 ? 1.25 : 1);
+              const spd = h.spd * (h.slowTimer > 0 ? 0.78 : 1) * ((h.hasteTimer > 0 || h.speedPadTimer > 0) ? 1.25 : 1);
               h.x += (mx / Math.max(1, mag)) * spd * dt;
               h.y += (my / Math.max(1, mag)) * spd * dt;
               h.angle = Math.atan2(my, mx);
@@ -6121,7 +6138,7 @@
             const ri = net.remoteInput;
             const mag = Math.hypot(ri.mx, ri.my);
             if (mag > 0.05) {
-              const spd = h.spd * (h.slowTimer > 0 ? 0.78 : 1) * (h.hasteTimer > 0 ? 1.25 : 1);
+              const spd = h.spd * (h.slowTimer > 0 ? 0.78 : 1) * ((h.hasteTimer > 0 || h.speedPadTimer > 0) ? 1.25 : 1);
               h.x += (ri.mx / Math.max(1, mag)) * spd * dt;
               h.y += (ri.my / Math.max(1, mag)) * spd * dt;
               h.angle = Math.atan2(ri.my, ri.mx);
@@ -6194,23 +6211,82 @@
         h.x = Math.max(h.r + 24, Math.min(WORLD_W - h.r - 24, h.x));
         h.y = Math.max(h.r + 24, Math.min(WORLD_H - h.r - 24, h.y));
 
-        // Jump Pad trigger
-        for (const jp of JUMP_PADS) {
-          if (jp.team === h.team && h.jumpPadCd <= 0 && h.jumpTimer <= 0 && Math.hypot(h.x - jp.x, h.y - jp.y) < jp.r) {
+        // Jump Pad trigger (requires standing on pad for JUMP_PAD_CHARGE_TIME)
+        let onJumpPad = null;
+        if (h.jumpPadCd <= 0 && h.jumpTimer <= 0) {
+          for (const jp of JUMP_PADS) {
+            if (jp.team === h.team && Math.hypot(h.x - jp.x, h.y - jp.y) < jp.r) {
+              onJumpPad = jp;
+              break;
+            }
+          }
+        }
+        if (onJumpPad) {
+          if (h.jumpPadRef === onJumpPad) {
+            h.jumpPadCharge = (h.jumpPadCharge || 0) + dt;
+          } else {
+            h.jumpPadRef = onJumpPad;
+            h.jumpPadCharge = dt;
+          }
+          if (h.jumpPadCharge >= JUMP_PAD_CHARGE_TIME) {
             h.jumpTimer = h.jumpDur;
             h.jumpSx = h.x; h.jumpSy = h.y;
-            h.jumpTx = jp.tx; h.jumpTy = jp.ty;
+            h.jumpTx = onJumpPad.tx; h.jumpTy = onJumpPad.ty;
             h.jumpPadCd = 4.0;
+            h.jumpPadCharge = 0;
+            h.jumpPadRef = null;
             h.scoringGoal = null;
-            if (h.isPlayer) { sfx.skill(); spawnText(h.x, h.y - 28, "ジャンプ!", "#38bdf8", 16); }
-            spawnParticles(jp.x, jp.y, "#38bdf8", 12, 110);
+            if (h.isPlayer) { sfx.skill(); spawnText(h.x, h.y - 28, "ジャンプ!", "#4ade80", 16); }
+            spawnParticles(onJumpPad.x, onJumpPad.y, "#4ade80", 12, 110);
           }
+        } else {
+          h.jumpPadCharge = 0;
+          h.jumpPadRef = null;
         }
         // Speed Pad trigger
         for (const sp of SPEED_PADS) {
           if (Math.hypot(h.x - sp.x, h.y - sp.y) < sp.r) {
-            h.hasteTimer = Math.max(h.hasteTimer, 1.8);
+            const freshTrigger = (h.speedPadCd || 0) <= 0;
+            h.speedPadTimer = Math.max(h.speedPadTimer || 0, 1.8);
+            if (freshTrigger) {
+              h.speedPadCd = 0.75;
+              state.particles.push({
+                x: sp.x, y: sp.y, vx: 0, vy: 0,
+                r: sp.r * 0.65, maxR: 42, lineW: 4.5,
+                color: "#38bdf8", ring: true,
+                life: 0.42, maxLife: 0.42,
+              });
+              spawnParticles(h.x, h.y, "#38bdf8", 9, 120);
+              spawnParticles(h.x, h.y, "#e0f2fe", 5, 90);
+              for (let i = 0; i < 4; i++) {
+                state.particles.push({
+                  x: h.x + (Math.random() - 0.5) * 14,
+                  y: h.y + (Math.random() - 0.5) * 18,
+                  vx: -sp.dir * (95 + Math.random() * 85),
+                  vy: (Math.random() - 0.5) * 32,
+                  r: 2.5 + Math.random() * 2.5,
+                  color: "#bae6fd",
+                  life: 0.34, maxLife: 0.34,
+                });
+              }
+              if (h.isPlayer) {
+                sfx.speedBoost();
+                spawnText(h.x, h.y - 28, "スピードUP!", "#7dd3fc", 13);
+              }
+            }
           }
+        }
+        // Subtle wind trail while hasted
+        if ((h.hasteTimer > 0 || h.speedPadTimer > 0) && Math.random() < dt * 16) {
+          state.particles.push({
+            x: h.x + (Math.random() - 0.5) * 16,
+            y: h.y + (Math.random() - 0.5) * 16,
+            vx: -Math.cos(h.facing || 0) * 45,
+            vy: -Math.sin(h.facing || 0) * 45,
+            r: 2.5 + Math.random() * 2,
+            color: "#7dd3fc",
+            life: 0.24, maxLife: 0.24,
+          });
         }
 
         // Berry pickup
@@ -6647,28 +6723,52 @@
       JUMP_PADS.forEach((jp) => {
         ctx.save();
         ctx.translate(jp.x, jp.y);
-        const col = jp.team === "blue" ? "#38bdf8" : "#fb7185";
-        const bounce = 1 + Math.sin(state.elapsed * 5.2) * 0.06;
-        // Soft bouncy glow halo
-        ctx.fillStyle = jp.team === "blue" ? "rgba(56,189,248,0.28)" : "rgba(251,113,133,0.28)";
-        ctx.beginPath(); ctx.arc(0, 0, (jp.r + 8) * bounce, 0, Math.PI * 2); ctx.fill();
+        const dir = jp.team === "blue" ? 1 : -1;
+        const ringPulse = (state.elapsed * 0.9) % 1;
 
-        const jpImg = IMAGES.jumppad;
-        if (jpImg && jpImg.complete && jpImg.naturalWidth > 0) {
-          ctx.save();
-          ctx.scale(bounce, bounce);
-          // Point arrow cleanly toward the launch direction (right for blue, left for red)
-          ctx.rotate(jp.team === "blue" ? Math.PI / 2 : -Math.PI / 2);
-          ctx.beginPath(); ctx.arc(0, 0, jp.r + 2, 0, Math.PI * 2); ctx.clip();
-          ctx.drawImage(jpImg, -jp.r - 3, -jp.r - 3, (jp.r + 3) * 2, (jp.r + 3) * 2);
-          ctx.restore();
-        } else {
-          ctx.fillStyle = "#38bdf8";
-          ctx.beginPath(); ctx.arc(0, 0, jp.r, 0, Math.PI * 2); ctx.fill();
+        // Compute max stand-on charge progress for this pad
+        let chargeRatio = 0;
+        for (const h of state.heroes) {
+          if (h.alive && h.jumpPadRef === jp && h.jumpPadCharge > 0) {
+            chargeRatio = Math.max(chargeRatio, Math.min(1, h.jumpPadCharge / JUMP_PAD_CHARGE_TIME));
+          }
         }
-        ctx.strokeStyle = col;
-        ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(0, 0, (jp.r + 2) * bounce, 0, Math.PI * 2); ctx.stroke();
+
+        // Clean flat green pad base
+        ctx.fillStyle = "rgba(34, 197, 94, 0.2)";
+        ctx.strokeStyle = "rgba(34, 197, 94, 0.9)";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(0, 0, jp.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        // Subtle inner pulsing ring
+        ctx.strokeStyle = `rgba(187, 247, 208, ${(1 - ringPulse) * 0.6})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, jp.r * (0.45 + ringPulse * 0.5), 0, Math.PI * 2); ctx.stroke();
+
+        // Charge progress arc while a hero is standing on the pad
+        if (chargeRatio > 0) {
+          ctx.strokeStyle = "#4ade80";
+          ctx.lineWidth = 5;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.arc(0, 0, jp.r + 3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * chargeRatio);
+          ctx.stroke();
+        }
+
+        // Minimal directional jump arrow
+        const bob = Math.sin(state.elapsed * 4.5) * 2.5;
+        ctx.translate(bob * dir, 0);
+        ctx.strokeStyle = "#f0fdf4";
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(-10 * dir, 0);
+        ctx.lineTo(10 * dir, 0);
+        ctx.moveTo(2 * dir, -8);
+        ctx.lineTo(10 * dir, 0);
+        ctx.lineTo(2 * dir, 8);
+        ctx.stroke();
         ctx.restore();
       });
 
@@ -6902,9 +7002,17 @@
       // 10. Particles
       state.particles.forEach((pt) => {
         ctx.save();
-        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
-        ctx.fillStyle = pt.color;
-        ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
+        const t = Math.max(0, pt.life / pt.maxLife);
+        ctx.globalAlpha = t;
+        if (pt.ring) {
+          const rad = pt.r + (1 - t) * (pt.maxR || 42);
+          ctx.strokeStyle = pt.color;
+          ctx.lineWidth = Math.max(1, (pt.lineW || 4) * t);
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2); ctx.stroke();
+        } else {
+          ctx.fillStyle = pt.color;
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
+        }
         ctx.restore();
       });
 
