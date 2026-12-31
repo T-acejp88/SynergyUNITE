@@ -1634,7 +1634,7 @@
 
     <!-- Dedicated Full-Screen Title Screen -->
     <div id="splash-screen">
-      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 2.2</span></div>
+      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 2.3</span></div>
       <h1 class="splash-logo">⚡ シナジー・ユナイト</h1>
       <p class="splash-sub">3レーンを駆け抜け、ランダム3択のスキルを組み合わせて最強のシナジーを作ろう！</p>
       <div id="splash-trio" class="splash-trio"></div>
@@ -1731,7 +1731,7 @@
     <!-- Online 1v1 + CPU Room Modal (PeerJS P2P) -->
     <div id="online-modal" class="overlay hidden" style="z-index:48">
       <div class="modal-card" style="max-width:560px">
-        <h2 class="draft-title">🌐 オンライン対戦（1v1＋CPU） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 2.2</span></h2>
+        <h2 class="draft-title">🌐 オンライン対戦（1v1＋CPU） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 2.3</span></h2>
         <p class="draft-sub">6ケタのルームコードで友達と直接対戦！残り4体はCPUが自動で参戦します。<br><span style="font-size:11px;color:#94a3b8;">※現在選択中のキャラがあなたの使用キャラになります（ホスト＝青 / ゲスト＝赤）</span></p>
 
         <div class="online-grid">
@@ -3404,7 +3404,7 @@
     // =========================================================================
     // GAME STATE
     // =========================================================================
-    const APP_VERSION = "2.2";
+    const APP_VERSION = "2.3";
     let selectedHeroId = "flamia";
     let rafId = null;
     let lastTime = 0;
@@ -4297,6 +4297,8 @@
       state.lastCountSec = -1;
       state.lastFinalSec = -1;
       const kf = document.getElementById("kill-feed"); if (kf) kf.innerHTML = "";
+      const _fsStart = document.getElementById("final-sec-overlay"); if (_fsStart) _fsStart.classList.remove("show");
+      const _cdStart = document.getElementById("countdown-overlay"); if (_cdStart) _cdStart.classList.remove("show");
       ui.timerBox.classList.remove("spurt");
       state.timeLeft = MATCH_DURATION;
       state.elapsed = 0;
@@ -4364,6 +4366,8 @@
       state.lastCountSec = -1;
       state.lastFinalSec = -1;
       const kf = document.getElementById("kill-feed"); if (kf) kf.innerHTML = "";
+      const _fsStart = document.getElementById("final-sec-overlay"); if (_fsStart) _fsStart.classList.remove("show");
+      const _cdStart = document.getElementById("countdown-overlay"); if (_cdStart) _cdStart.classList.remove("show");
       ui.timerBox.classList.remove("spurt");
       state.prevSynCount = {};
       state.prevCombos = new Set();
@@ -6178,6 +6182,8 @@
     function endMatch() {
       state.phase = "ended";
       ui.draftModal.classList.add("hidden");
+      const _fs = document.getElementById("final-sec-overlay"); if (_fs) _fs.classList.remove("show");
+      const _cd = document.getElementById("countdown-overlay"); if (_cd) _cd.classList.remove("show");
       state.heroes.forEach((h) => { h.awaitingDraft = false; });
       net.myRematch = false;
       net.oppRematch = false;
@@ -7479,6 +7485,9 @@
       sfx.unlock();
       sfx.hit();
       ui.titleModal.classList.add("hidden");
+      const _fsT = document.getElementById("final-sec-overlay"); if (_fsT) _fsT.classList.remove("show");
+      const _cdT = document.getElementById("countdown-overlay"); if (_cdT) _cdT.classList.remove("show");
+      const _kfT = document.getElementById("kill-feed"); if (_kfT) _kfT.innerHTML = "";
       ui.splashScreen.classList.remove("hidden");
       state.phase = "title";
     });
