@@ -1760,7 +1760,7 @@
 
     <!-- Dedicated Full-Screen Title Screen -->
     <div id="splash-screen">
-      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 3.7</span></div>
+      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 3.8</span></div>
       <h1 class="splash-logo">⚡ シナジー・ユナイト</h1>
       <p class="splash-sub">3レーンを駆け抜け、ランダム3択のスキルを組み合わせて最強のシナジーを作ろう！</p>
       <div id="splash-trio" class="splash-trio"></div>
@@ -1858,7 +1858,7 @@
     <!-- Online 1v1 + CPU Room Modal (PeerJS P2P) -->
     <div id="online-modal" class="overlay hidden" style="z-index:48">
       <div class="modal-card" style="max-width:560px">
-        <h2 class="draft-title">🌐 オンライン対戦（1v1＋CPU） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 3.7</span></h2>
+        <h2 class="draft-title">🌐 オンライン対戦（1v1＋CPU） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 3.8</span></h2>
         <p class="draft-sub">6ケタのルームコードで友達と直接対戦！残り4体はCPUが自動で参戦します。<br><span style="font-size:11px;color:#94a3b8;">※現在選択中のキャラがあなたの使用キャラになります（ホスト＝青 / ゲスト＝赤）</span></p>
 
         <div class="online-grid">
@@ -3781,7 +3781,7 @@
     // =========================================================================
     // GAME STATE
     // =========================================================================
-    const APP_VERSION = "3.7";
+    const APP_VERSION = "3.8";
     let selectedHeroId = "flamia";
     let rafId = null;
     let lastTime = 0;
@@ -4825,7 +4825,7 @@
 
     function createWild(x, y, kind, id) {
       const cfg = kind === "boss"
-        ? { hp: 1650, r: 44, xp: 180, energy: 30, emoji: "🐉", color: "#a855f7", name: "レジェンド巨神", respawn: 999 }
+        ? { hp: 2050, r: 44, xp: 180, energy: 30, emoji: "🐉", color: "#a855f7", name: "レジェンド巨神", respawn: 999 }
         : kind === "falcon"
           ? { hp: 620, r: 30, xp: 110, energy: 14, emoji: "🦅", color: "#0ea5e9", name: "ウィンドファルコン", respawn: 48 }
         : kind === "golem"
@@ -4848,6 +4848,9 @@
         energy: cfg.energy,
         emoji: cfg.emoji,
         color: cfg.color,
+        atkCd: 2.2,
+        telegraph: null,
+        phaseFlip: 0,
         name: cfg.name,
         dead: false,
         respawn: cfg.respawn,
@@ -6872,6 +6875,8 @@
             w.x = w.homeX;
             w.y = w.homeY;
             w.burnTimer = 0;
+            w.atkCd = 2.2;
+            w.telegraph = null;
           }
           continue;
         }
@@ -6881,6 +6886,129 @@
         if (w.burnTimer > 0) {
           w.burnTimer -= dt;
           dealDamage(w.burnFrom, w, w.burnDps * dt, { isDot: true, tag: "burn" });
+        }
+
+        // Boss & Mini-boss signature attacks (A normally, B added when HP <= 50%)
+        if ((w.kind === "boss" || w.kind === "falcon" || w.kind === "golem") && w.stunTimer <= 0 && !w.dead) {
+          const isHostOrSolo = !(net.active && net.role === "guest");
+          if (isHostOrSolo) {
+            const engagedRange = w.kind === "boss" ? 310 : 215;
+            let nearest = null, bestD = Infinity;
+            for (const h of state.heroes) {
+              if (h.dead) continue;
+              const d = Math.hypot(h.x - w.x, h.y - w.y);
+              if (d < bestD) { bestD = d; nearest = h; }
+            }
+            const engaged = nearest && (bestD <= engagedRange || (w.hp < w.maxHp && bestD <= engagedRange + 90));
+            const lowHp = w.hp <= w.maxHp * 0.5;
+
+            if (w.telegraph) {
+              w.telegraph.t -= dt;
+              if (w.telegraph.t <= 0) {
+                const tg = w.telegraph;
+                w.telegraph = null;
+                if (tg.type === "meteor") {
+                  spawnParticles(tg.x, tg.y, "#c084fc", 26, 210);
+                  state.shake = Math.max(state.shake, 7);
+                  for (const h of state.heroes) {
+                    if (h.dead || h.invulnTimer > 0) continue;
+                    if (Math.hypot(h.x - tg.x, h.y - tg.y) <= tg.r) {
+                      dealDamage(null, h, Math.round(92 + h.maxHp * 0.08), { tag: "spark" });
+                      const a = Math.atan2(h.y - tg.y, h.x - tg.x);
+                      h.x += Math.cos(a) * 28; h.y += Math.sin(a) * 28;
+                    }
+                  }
+                } else if (tg.type === "breath") {
+                  spawnParticles(w.x, w.y, "#a855f7", 24, 190);
+                  state.shake = Math.max(state.shake, 6);
+                  for (let k = 0; k < 8; k++) {
+                    const a = (Math.PI * 2 * k) / 8 + tg.ang;
+                    state.projectiles.push({
+                      owner: null, team: "wild", fromWild: true,
+                      x: w.x + Math.cos(a) * 28, y: w.y + Math.sin(a) * 28,
+                      vx: Math.cos(a) * 330, vy: Math.sin(a) * 330,
+                      r: 13, dmg: 76, life: 1.05, color: "#c084fc",
+                      pierce: 1, tag: "spark", hitSet: new Set(),
+                    });
+                  }
+                } else if (tg.type === "gale_fan") {
+                  [-0.28, 0, 0.28].forEach((off) => {
+                    const a = tg.ang + off;
+                    state.projectiles.push({
+                      owner: null, team: "wild", fromWild: true,
+                      x: w.x + Math.cos(a) * 20, y: w.y + Math.sin(a) * 20,
+                      vx: Math.cos(a) * 410, vy: Math.sin(a) * 410,
+                      r: 10, dmg: 52, life: 0.48, color: "#38bdf8",
+                      pierce: 1, slow: true, tag: "gale", hitSet: new Set(),
+                    });
+                  });
+                  spawnParticles(w.x, w.y, "#38bdf8", 12, 120);
+                } else if (tg.type === "gust_ring") {
+                  spawnParticles(w.x, w.y, "#7dd3fc", 18, 170);
+                  for (const h of state.heroes) {
+                    if (h.dead || h.invulnTimer > 0) continue;
+                    if (Math.hypot(h.x - w.x, h.y - w.y) <= tg.r) {
+                      dealDamage(null, h, 58, { tag: "gale", slow: true });
+                      const a = Math.atan2(h.y - w.y, h.x - w.x);
+                      h.x += Math.cos(a) * 46; h.y += Math.sin(a) * 46;
+                    }
+                  }
+                } else if (tg.type === "quake") {
+                  spawnParticles(w.x, w.y, "#4ade80", 20, 160);
+                  state.shake = Math.max(state.shake, 4);
+                  for (const h of state.heroes) {
+                    if (h.dead || h.invulnTimer > 0) continue;
+                    if (Math.hypot(h.x - w.x, h.y - w.y) <= tg.r) {
+                      dealDamage(null, h, 56, { tag: "guard", stun: 0.5 });
+                    }
+                  }
+                } else if (tg.type === "rock_line") {
+                  const a = tg.ang;
+                  state.projectiles.push({
+                    owner: null, team: "wild", fromWild: true,
+                    x: w.x + Math.cos(a) * 24, y: w.y + Math.sin(a) * 24,
+                    vx: Math.cos(a) * 440, vy: Math.sin(a) * 440,
+                    r: 18, dmg: 64, life: 0.44, color: "#34d399",
+                    pierce: 2, slow: true, tag: "guard", hitSet: new Set(),
+                  });
+                  spawnParticles(w.x + Math.cos(a) * 26, w.y + Math.sin(a) * 26, "#4ade80", 14, 140);
+                }
+              }
+            } else if (engaged) {
+              w.atkCd -= dt;
+              if (w.atkCd <= 0) {
+                const ang = Math.atan2(nearest.y - w.y, nearest.x - w.x);
+                if (w.kind === "boss") {
+                  const useB = lowHp && (w.phaseFlip++ % 2 === 1);
+                  if (useB) {
+                    w.telegraph = { type: "breath", x: w.x, y: w.y, r: 120, ang, t: 0.9, dur: 0.9, col: "#c084fc" };
+                    w.atkCd = 4.2;
+                  } else {
+                    w.telegraph = { type: "meteor", x: nearest.x, y: nearest.y, r: 118, ang, t: 1.0, dur: 1.0, col: "#a855f7" };
+                    w.atkCd = lowHp ? 3.8 : 4.5;
+                  }
+                } else if (w.kind === "falcon") {
+                  const useB = lowHp && (w.phaseFlip++ % 2 === 1);
+                  if (useB) {
+                    w.telegraph = { type: "gust_ring", x: w.x, y: w.y, r: 132, ang, t: 0.75, dur: 0.75, col: "#38bdf8" };
+                    w.atkCd = 3.8;
+                  } else {
+                    w.telegraph = { type: "gale_fan", x: w.x, y: w.y, r: 165, ang, t: 0.62, dur: 0.62, col: "#0ea5e9" };
+                    w.atkCd = 4.1;
+                  }
+                } else if (w.kind === "golem") {
+                  const useB = lowHp && (w.phaseFlip++ % 2 === 1);
+                  if (useB) {
+                    w.telegraph = { type: "rock_line", x: w.x, y: w.y, r: 175, ang, t: 0.65, dur: 0.65, col: "#10b981" };
+                    w.atkCd = 3.9;
+                  } else {
+                    w.telegraph = { type: "quake", x: w.x, y: w.y, r: 138, ang, t: 0.85, dur: 0.85, col: "#4ade80" };
+                    w.atkCd = 4.4;
+                  }
+                }
+              }
+            }
+          }
         }
       }
 
@@ -6900,7 +7028,7 @@
 
         if (!dead) {
           for (const h of state.heroes) {
-            if (h.dead || h.team === p.team || p.hitSet.has(h)) continue;
+            if (h.dead || (!p.fromWild && h.team === p.team) || p.hitSet.has(h)) continue;
             if (Math.hypot(h.x - p.x, h.y - p.y) <= h.r + p.r) {
               p.hitSet.add(h);
               dealDamage(p.owner, h, p.dmg, { burn: p.burn, slow: p.slow, stun: p.stun, tag: p.tag });
@@ -6933,7 +7061,7 @@
             }
           }
         }
-        if (!dead) {
+        if (!dead && !p.fromWild) {
           for (const w of state.wilds) {
             if (w.dead || p.hitSet.has(w)) continue;
             if (Math.hypot(w.x - p.x, w.y - p.y) <= w.r + p.r) {
@@ -7928,6 +8056,43 @@
       if (w.kind === "falcon" || w.kind === "golem") {
         ctx.font = "900 11px sans-serif"; ctx.fillStyle = "#e0f2fe"; ctx.textAlign = "center";
         ctx.fillText(w.name, w.x, w.y - w.r - 24);
+      }
+      // Boss / Mini-boss attack telegraph
+      if (w.telegraph) {
+        const tg = w.telegraph;
+        const pct = Math.min(1, Math.max(0, 1 - tg.t / Math.max(0.05, tg.dur)));
+        ctx.save();
+        if (tg.type === "gale_fan" || tg.type === "rock_line") {
+          ctx.translate(w.x, w.y);
+          ctx.rotate(tg.ang);
+          ctx.fillStyle = tg.col;
+          ctx.globalAlpha = 0.16 + pct * 0.18;
+          ctx.beginPath();
+          if (tg.type === "gale_fan") {
+            ctx.moveTo(0, 0);
+            ctx.arc(0, 0, tg.r, -0.34, 0.34);
+            ctx.closePath();
+          } else {
+            ctx.roundRect(0, -22, tg.r, 44, 12);
+          }
+          ctx.fill();
+          ctx.globalAlpha = 0.85;
+          ctx.strokeStyle = tg.col;
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = tg.col;
+          ctx.globalAlpha = 0.12 + pct * 0.2;
+          ctx.beginPath(); ctx.arc(tg.x, tg.y, tg.r, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = 0.85;
+          ctx.strokeStyle = tg.col;
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(tg.x, tg.y, tg.r, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = tg.col;
+          ctx.globalAlpha = 0.22 + pct * 0.22;
+          ctx.beginPath(); ctx.arc(tg.x, tg.y, tg.r * pct, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
       }
       // HP bar
       const bw = Math.max(40, w.r * 2);
