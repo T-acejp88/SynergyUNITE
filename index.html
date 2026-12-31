@@ -2,7 +2,8 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
   <title>シナジー・ユナイト | 3v3 MOBA シナジーバトル</title>
   <style>
     :root {
@@ -1326,6 +1327,84 @@
       .score-box { font-size: 14px; min-width: 36px; }
       .timer-box { font-size: 14px; padding: 2px 9px; }
     }
+
+    /* Zoom lock & mobile touch safety */
+    html, body {
+      touch-action: none;
+      overscroll-behavior: none;
+      -webkit-text-size-adjust: 100%;
+    }
+    .modal-card {
+      touch-action: pan-y;
+      overscroll-behavior: contain;
+    }
+    /* Online PvP badge & modal */
+    #net-badge {
+      display: none;
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid #10b981;
+      color: #a7f3d0;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      pointer-events: none;
+    }
+    #net-badge.show { display: inline-flex; align-items: center; gap: 4px; }
+    .online-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin: 14px 0;
+    }
+    @media (max-width: 560px) { .online-grid { grid-template-columns: 1fr; } }
+    .online-box {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      text-align: center;
+    }
+    .room-code-display {
+      font-size: 28px;
+      font-weight: 900;
+      letter-spacing: 5px;
+      color: #fde047;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px dashed rgba(250, 204, 21, 0.55);
+      border-radius: 12px;
+      padding: 8px 10px;
+      user-select: all;
+      -webkit-user-select: all;
+    }
+    .room-input {
+      width: 100%;
+      text-align: center;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      background: rgba(15, 23, 42, 0.95);
+      color: #f8fafc;
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      border-radius: 12px;
+      padding: 10px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .online-status {
+      font-size: 13px;
+      color: #cbd5e1;
+      background: rgba(30, 41, 59, 0.75);
+      border-radius: 10px;
+      padding: 8px 12px;
+      margin-top: 6px;
+    }
   </style>
 </head>
 <body>
@@ -1372,7 +1451,8 @@
         <button id="tr-heal-btn" class="train-btn">❤️ 全回復</button>
         <button id="tr-exit-btn" class="train-btn exit">✖ 終了</button>
       </div>
-      <div id="pending-draft-badge" style="display:none; position:absolute; top:52px; left:50%; transform:translateX(-50%); background:linear-gradient(90deg,#f59e0b,#eab308); color:#0f172a; font-size:12px; font-weight:900; padding:4px 14px; border-radius:999px; box-shadow:0 0 16px rgba(250,204,21,0.55); pointer-events:none; z-index:17;">✨ スキル選択権 +1（KO時に選択）</div>
+      <div id="net-badge">🌐 LIVE</div>
+    <div id="pending-draft-badge" style="display:none; position:absolute; top:52px; left:50%; transform:translateX(-50%); background:linear-gradient(90deg,#f59e0b,#eab308); color:#0f172a; font-size:12px; font-weight:900; padding:4px 14px; border-radius:999px; box-shadow:0 0 16px rgba(250,204,21,0.55); pointer-events:none; z-index:17;">✨ スキル選択権 +1（KO時に選択）</div>
       <div id="synergy-bar"></div>
 
       <div id="respawn-overlay" class="hidden">
@@ -1446,6 +1526,7 @@
       <div id="splash-trio" class="splash-trio"></div>
       <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center; align-items:center;">
         <button id="splash-play-btn" class="splash-play-btn">▶ プレイ開始</button>
+        <button id="splash-online-btn" class="icon-btn" style="padding:14px 22px; border-radius:999px; font-size:15px; border-color:#10b981; color:#a7f3d0;">🌐 オンライン対戦</button>
         <button id="codex-btn" class="icon-btn" style="padding:14px 22px; border-radius:999px; font-size:15px;">📖 図鑑・記録</button>
         <button id="splash-orient-btn" class="icon-btn" style="padding:14px 20px; border-radius:999px; font-size:14px;">📱 縦／横切替</button>
       </div>
@@ -1478,6 +1559,7 @@
           <button id="back-splash-btn" class="icon-btn" style="padding:12px 22px; border-radius:999px; font-size:15px;">← タイトルへ</button>
           <button id="start-btn" class="primary-btn">バトル開始！</button>
           <button id="train-start-btn" class="icon-btn" style="padding:12px 22px; border-radius:999px; font-size:15px; border-color:#38bdf8; color:#bae6fd;">🎯 トレーニング</button>
+          <button id="online-open-btn" class="icon-btn" style="padding:12px 22px; border-radius:999px; font-size:15px; border-color:#10b981; color:#a7f3d0;">🌐 オンライン対戦</button>
         </div>
 
         <div class="controls-hint">
@@ -1498,6 +1580,38 @@
         <div id="draft-grid" class="draft-grid"></div>
         <div style="margin-top:12px;">
           <button id="draft-reroll-btn" class="icon-btn" style="padding:8px 18px; border-radius:999px; font-size:13px; border-color:#facc15; color:#fef08a;">🎲 引き直し (残り2回)</button>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- Online 1v1 + CPU Room Modal (PeerJS P2P) -->
+    <div id="online-modal" class="overlay hidden" style="z-index:48">
+      <div class="modal-card" style="max-width:560px">
+        <h2 class="draft-title">🌐 オンライン対戦（1v1＋CPU）</h2>
+        <p class="draft-sub">6ケタのルームコードで友達と直接対戦！残り4体はCPUが自動で参戦します。<br><span style="font-size:11px;color:#94a3b8;">※現在選択中のキャラがあなたの使用キャラになります（ホスト＝青 / ゲスト＝赤）</span></p>
+
+        <div class="online-grid">
+          <div class="online-box">
+            <div style="font-weight:800; color:#93c5fd; font-size:14px;">🟦 部屋を作る（ホスト）</div>
+            <div id="room-code-text" class="room-code-display">------</div>
+            <button id="net-create-btn" class="primary-btn" style="padding:10px 14px; font-size:14px;">部屋を作成</button>
+            <button id="net-copy-btn" class="icon-btn hidden" style="padding:8px 12px; font-size:12px; border-color:#facc15; color:#fef08a;">📋 コードをコピー</button>
+            <button id="net-start-btn" class="primary-btn hidden" style="padding:10px 14px; font-size:14px; background:linear-gradient(135deg,#10b981,#059669);">バトル開始！</button>
+          </div>
+
+          <div class="online-box">
+            <div style="font-weight:800; color:#fca5a5; font-size:14px;">🟥 部屋に参加（ゲスト）</div>
+            <input id="room-code-input" class="room-input" maxlength="6" placeholder="ABC123" autocomplete="off" autocapitalize="characters" />
+            <button id="net-join-btn" class="primary-btn" style="padding:10px 14px; font-size:14px; background:linear-gradient(135deg,#ef4444,#b91c1c);">参加する</button>
+            <div id="net-opp-hero" style="font-size:12px; color:#cbd5e1; margin-top:2px;">相手未接続</div>
+          </div>
+        </div>
+
+        <div id="net-status" class="online-status">部屋を作るか、友達から受け取った6ケタのコードを入力してください。</div>
+
+        <div style="margin-top:12px; display:flex; gap:10px; justify-content:center;">
+          <button id="net-close-btn" class="icon-btn" style="padding:10px 22px; border-radius:999px; font-size:14px;">← 閉じる</button>
         </div>
       </div>
     </div>
@@ -3384,8 +3498,336 @@
       });
     }
 
+
+    // =========================================================================
+    // ONLINE MULTIPLAYER (PeerJS WebRTC 1v1 + CPU, Host-Authoritative)
+    // =========================================================================
+    const net = {
+      peer: null,
+      conn: null,
+      role: null, // null | "host" | "guest"
+      active: false,
+      roomCode: "",
+      oppHeroId: "volton",
+      remoteInput: { mx: 0, my: 0, atk: false, score: false },
+      sendTimer: 0,
+      snapTimer: 0,
+      prefix: "synergy-unite-pvp-",
+      setStatus(msg) {
+        const el = document.getElementById("net-status");
+        if (el) el.textContent = msg;
+      },
+      setBadge(show, label = "🌐 LIVE") {
+        const b = document.getElementById("net-badge");
+        if (!b) return;
+        b.textContent = label;
+        b.classList.toggle("show", !!show);
+      },
+      cleanup() {
+        try { if (this.conn) this.conn.close(); } catch (_) {}
+        try { if (this.peer) this.peer.destroy(); } catch (_) {}
+        this.conn = null;
+        this.peer = null;
+        this.role = null;
+        this.active = false;
+        this.remoteInput = { mx: 0, my: 0, atk: false, score: false };
+        this.setBadge(false);
+        const startBtn = document.getElementById("net-start-btn");
+        const copyBtn = document.getElementById("net-copy-btn");
+        if (startBtn) startBtn.classList.add("hidden");
+        if (copyBtn) copyBtn.classList.add("hidden");
+        const oppEl = document.getElementById("net-opp-hero");
+        if (oppEl) oppEl.textContent = "相手未接続";
+        const codeEl = document.getElementById("room-code-text");
+        if (codeEl) codeEl.textContent = "------";
+      },
+      genCode() {
+        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        let s = "";
+        for (let i = 0; i < 6; i++) s += chars[Math.floor(Math.random() * chars.length)];
+        return s;
+      },
+      ensurePeerJS() {
+        if (typeof Peer === "undefined") {
+          this.setStatus("通信ライブラリ（PeerJS）を読み込めませんでした。ネット接続を確認して再読み込みしてください。");
+          return false;
+        }
+        return true;
+      },
+      createRoom() {
+        if (!this.ensurePeerJS()) return;
+        this.cleanup();
+        this.role = "host";
+        this.roomCode = this.genCode();
+        document.getElementById("room-code-text").textContent = this.roomCode;
+        document.getElementById("net-copy-btn").classList.remove("hidden");
+        this.setStatus(`ルーム ${this.roomCode} を作成中...`);
+        this.peer = new Peer(this.prefix + this.roomCode, { debug: 0 });
+        this.peer.on("open", () => {
+          this.setStatus(`待機中：友達にコード「${this.roomCode}」を送ってください！`);
+        });
+        this.peer.on("connection", (conn) => {
+          if (this.conn) { conn.close(); return; }
+          this.conn = conn;
+          this.bindHostConn(conn);
+        });
+        this.peer.on("error", (err) => {
+          this.setStatus(`接続エラー: ${err.type || err.message}`);
+        });
+      },
+      joinRoom(codeRaw) {
+        if (!this.ensurePeerJS()) return;
+        const code = (codeRaw || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+        if (code.length !== 6) {
+          this.setStatus("6ケタのルームコードを入力してください。");
+          return;
+        }
+        this.cleanup();
+        this.role = "guest";
+        this.roomCode = code;
+        this.setStatus(`ルーム ${code} に接続中...`);
+        this.peer = new Peer({ debug: 0 });
+        this.peer.on("open", () => {
+          const conn = this.peer.connect(this.prefix + code, { reliable: true });
+          this.conn = conn;
+          this.bindGuestConn(conn);
+        });
+        this.peer.on("error", (err) => {
+          this.setStatus(`接続エラー: ${err.type || err.message}（コードを確認してください）`);
+        });
+      },
+      bindHostConn(conn) {
+        conn.on("open", () => {
+          this.setStatus("相手が接続しました！「バトル開始！」を押してください。");
+          conn.send({ t: "hello", heroId: selectedHeroId });
+          document.getElementById("net-start-btn").classList.remove("hidden");
+        });
+        conn.on("data", (msg) => {
+          if (!msg || !msg.t) return;
+          if (msg.t === "hello") {
+            this.oppHeroId = HEROES[msg.heroId] ? msg.heroId : "volton";
+            const oppEl = document.getElementById("net-opp-hero");
+            if (oppEl) oppEl.textContent = `相手: ${HEROES[this.oppHeroId].emoji} ${HEROES[this.oppHeroId].name}`;
+          } else if (msg.t === "inp") {
+            this.remoteInput.mx = Number(msg.mx) || 0;
+            this.remoteInput.my = Number(msg.my) || 0;
+            this.remoteInput.atk = !!msg.atk;
+            this.remoteInput.score = !!msg.score;
+          } else if (msg.t === "act" && this.active && state.heroes[3]) {
+            const gh = state.heroes[3];
+            if (gh.dead || gh.stunTimer > 0) return;
+            if (msg.kind === "skill") {
+              const slot = gh.activeSkills[msg.slot];
+              if (slot && slot.cd <= 0) executeSkill(gh, slot);
+            } else if (msg.kind === "ult") {
+              castHeroUlt(gh);
+            }
+          }
+        });
+        conn.on("close", () => {
+          if (this.active) showBanner("⚠️ 相手の接続が切れました（CPU操作に切り替わりました）", 3.5);
+          this.active = false;
+          this.role = null;
+          this.setBadge(false);
+          if (state.heroes[3]) state.heroes[3].isRemoteGuest = false;
+        });
+      },
+      bindGuestConn(conn) {
+        conn.on("open", () => {
+          this.setStatus("接続成功！ホストの試合開始を待っています...");
+          conn.send({ t: "hello", heroId: selectedHeroId });
+        });
+        conn.on("data", (msg) => {
+          if (!msg || !msg.t) return;
+          if (msg.t === "hello") {
+            this.oppHeroId = HEROES[msg.heroId] ? msg.heroId : "flamia";
+            const oppEl = document.getElementById("net-opp-hero");
+            if (oppEl) oppEl.textContent = `ホスト: ${HEROES[this.oppHeroId].emoji} ${HEROES[this.oppHeroId].name}`;
+          } else if (msg.t === "start") {
+            this.active = true;
+            this.setBadge(true, "🌐 PvP (赤)");
+            document.getElementById("online-modal").classList.add("hidden");
+            if (ui.splashScreen) ui.splashScreen.classList.add("hidden");
+            startOnlineGuestMatch(msg);
+          } else if (msg.t === "snap") {
+            this.applySnapshot(msg);
+          } else if (msg.t === "end") {
+            if (msg.bs !== undefined) state.scores.blue = msg.bs;
+            if (msg.rs !== undefined) state.scores.red = msg.rs;
+            endMatch();
+          }
+        });
+        conn.on("close", () => {
+          if (this.active) showBanner("⚠️ ホストとの接続が切れました", 3.5);
+          this.active = false;
+          this.role = null;
+          this.setBadge(false);
+        });
+      },
+      sendStart() {
+        if (this.role !== "host" || !this.conn || !this.conn.open) return;
+        this.active = true;
+        this.setBadge(true, "🌐 PvP (青)");
+        document.getElementById("online-modal").classList.add("hidden");
+        if (ui.splashScreen) ui.splashScreen.classList.add("hidden");
+        startMatch("online_host");
+        const roster = state.heroes.map((h) => ({ heroId: h.heroId, team: h.team }));
+        this.conn.send({ t: "start", roster });
+      },
+      sendSnapshot() {
+        if (!this.active || this.role !== "host" || !this.conn || !this.conn.open) return;
+        const hData = state.heroes.map((h) => [
+          Math.round(h.x), Math.round(h.y), Number(h.angle.toFixed(2)),
+          Math.round(h.hp), Math.round(h.maxHp), Math.round(h.shield),
+          h.lv, h.dead ? 1 : 0, Number(h.respawnTimer.toFixed(1)),
+          h.energy, h.scored, h.kos, h.dmgDealt,
+          Math.round(h.ultCharge), h.invulnTimer > 0 ? 1 : 0,
+          h.burnTimer > 0 ? 1 : 0, h.slowTimer > 0 ? 1 : 0, h.stunTimer > 0 ? 1 : 0,
+          h.inBush ? 1 : 0, Math.round(h.scoreProg * 100),
+          h.activeSkills.map((s) => [s.id, s.lv, Number(s.cd.toFixed(1))]),
+        ]);
+        const wData = state.wilds.map((w) => [
+          w.id, w.kind, Math.round(w.x), Math.round(w.y), Math.round(w.hp), Math.round(w.maxHp), w.dead ? 1 : 0,
+        ]);
+        const gData = state.goals.map((g) => [g.destroyed ? 1 : 0, Math.round(g.hp), g.vuln > 0 ? 1 : 0]);
+        const pData = state.projectiles.slice(0, 32).map((p) => [
+          Math.round(p.x), Math.round(p.y), p.r, p.color, p.team === "blue" ? 0 : 1,
+        ]);
+        const oData = state.orbs.slice(0, 40).map((o) => [Math.round(o.x), Math.round(o.y), o.val]);
+        const bData = state.berries.map((b) => (b.active ? 1 : 0));
+        this.conn.send({
+          t: "snap",
+          tl: Number(state.timeLeft.toFixed(1)),
+          el: Number(state.elapsed.toFixed(1)),
+          bs: state.scores.blue,
+          rs: state.scores.red,
+          h: hData,
+          w: wData,
+          g: gData,
+          p: pData,
+          o: oData,
+          b: bData,
+        });
+      },
+      applySnapshot(snap) {
+        state.timeLeft = snap.tl;
+        state.elapsed = snap.el;
+        state.scores.blue = snap.bs;
+        state.scores.red = snap.rs;
+        if (Array.isArray(snap.h)) {
+          snap.h.forEach((arr, idx) => {
+            const h = state.heroes[idx];
+            if (!h) return;
+            h.netTx = arr[0]; h.netTy = arr[1];
+            if (Math.hypot(h.netTx - h.x, h.netTy - h.y) > 220) { h.x = h.netTx; h.y = h.netTy; }
+            h.angle = arr[2];
+            h.hp = arr[3]; h.maxHp = arr[4]; h.shield = arr[5];
+            h.lv = arr[6]; h.dead = arr[7] === 1; h.respawnTimer = arr[8];
+            h.energy = arr[9]; h.scored = arr[10]; h.kos = arr[11]; h.dmgDealt = arr[12];
+            h.ultCharge = arr[13];
+            h.invulnTimer = arr[14] ? 0.2 : 0;
+            h.burnTimer = arr[15] ? 0.2 : 0;
+            h.slowTimer = arr[16] ? 0.2 : 0;
+            h.stunTimer = arr[17] ? 0.2 : 0;
+            h.inBush = arr[18] === 1;
+            h.scoreProg = arr[19] / 100;
+            if (Array.isArray(arr[20])) {
+              h.activeSkills = arr[20].map((s) => ({ id: s[0], lv: s[1], cd: s[2] }));
+            }
+          });
+        }
+        if (Array.isArray(snap.w)) {
+          snap.w.forEach((arr) => {
+            let w = state.wilds.find((x) => x.id === arr[0]);
+            if (!w) {
+              w = createWild(arr[2], arr[3], arr[1], arr[0]);
+              state.wilds.push(w);
+            }
+            w.x = arr[2]; w.y = arr[3]; w.hp = arr[4]; w.maxHp = arr[5]; w.dead = arr[6] === 1;
+          });
+        }
+        if (Array.isArray(snap.g)) {
+          snap.g.forEach((arr, i) => {
+            const g = state.goals[i];
+            if (!g) return;
+            g.destroyed = arr[0] === 1;
+            g.hp = arr[1];
+            g.vuln = arr[2] ? 1 : 0;
+          });
+        }
+        if (Array.isArray(snap.p)) {
+          state.projectiles = snap.p.map((arr) => ({
+            x: arr[0], y: arr[1], r: arr[2], color: arr[3], team: arr[4] === 0 ? "blue" : "red", life: 0.2,
+          }));
+        }
+        if (Array.isArray(snap.o)) {
+          state.orbs = snap.o.map((arr) => ({ x: arr[0], y: arr[1], val: arr[2], r: 7 }));
+        }
+        if (Array.isArray(snap.b)) {
+          snap.b.forEach((v, i) => { if (state.berries[i]) state.berries[i].active = v === 1; });
+        }
+      },
+      sendGuestInput() {
+        if (!this.active || this.role !== "guest" || !this.conn || !this.conn.open) return;
+        let mx = 0, my = 0;
+        if (keys["w"] || keys["arrowup"]) my -= 1;
+        if (keys["s"] || keys["arrowdown"]) my += 1;
+        if (keys["a"] || keys["arrowleft"]) mx -= 1;
+        if (keys["d"] || keys["arrowright"]) mx += 1;
+        if (touch.joyActive) { mx = touch.dx; my = touch.dy; }
+        this.conn.send({
+          t: "inp",
+          mx: Number(mx.toFixed(2)),
+          my: Number(my.toFixed(2)),
+          atk: !!(mouse.down || keys["j"] || touch.attack),
+          score: !!(keys["e"] || keys[" "] || touch.score),
+        });
+      },
+      sendGuestAction(kind, slot = 0) {
+        if (!this.active || this.role !== "guest" || !this.conn || !this.conn.open) return;
+        this.conn.send({ t: "act", kind, slot });
+      },
+    };
+
+    function startOnlineGuestMatch(msg) {
+      sfx.unlock();
+      if (!sfx.bgmMuted) sfx.startBgm();
+      if (rafId) cancelAnimationFrame(rafId);
+      if (titleAnimId) { cancelAnimationFrame(titleAnimId); titleAnimId = null; }
+      state.mode = "online_guest";
+      state.phase = "playing";
+      state.timeLeft = MATCH_DURATION;
+      state.elapsed = 0;
+      state.scores = { blue: 0, red: 0 };
+      state.goals = createGoals();
+      state.projectiles = [];
+      state.orbs = [];
+      state.zones = [];
+      state.particles = [];
+      state.texts = [];
+      state.lightnings = [];
+      state.slashes = [];
+      state.shockwaves = [];
+      state.wilds = WILD_SPAWNS.map((sp, i) => createWild(sp.x, sp.y, sp.kind, i));
+      state.berries = BERRY_SPOTS.map((b) => ({ ...b, active: true, timer: 0 }));
+      state.heroes = msg.roster.map((r, i) => createHero(r.heroId, r.team, i === 3, i % 3));
+      state.player = state.heroes[3];
+      state.cam.x = state.player.x;
+      state.cam.y = state.player.y;
+      ui.titleModal.classList.add("hidden");
+      ui.draftModal.classList.add("hidden");
+      ui.resultModal.classList.add("hidden");
+      const trainBar = document.getElementById("train-bar");
+      if (trainBar) trainBar.classList.add("hidden");
+      updateSynergyBar();
+      updateHud();
+      showBanner("🌐 オンライン対戦スタート！ あなたは赤チームです！", 3.2);
+      lastTime = performance.now();
+      rafId = requestAnimationFrame(loop);
+    }
+
     function startMatch(mode = "match") {
-      state.mode = mode === "training" ? "training" : "match";
+      state.mode = mode === "training" ? "training" : (mode === "online_host" ? "online_host" : "match");
       sfx.unlock();
       if (!sfx.bgmMuted) sfx.startBgm();
       if (rafId) cancelAnimationFrame(rafId);
@@ -3424,9 +3866,10 @@
       // Teams: 3v3 picked randomly from full 8-hero roster
       const allIds = Object.keys(HEROES);
       const shuffle = (arr) => [...arr].sort(() => Math.random() - 0.5);
-      const pool = shuffle(allIds.filter((id) => id !== selectedHeroId));
+      const oppId = state.mode === "online_host" ? (net.oppHeroId || "volton") : null;
+      const pool = shuffle(allIds.filter((id) => id !== selectedHeroId && id !== oppId));
       const allies = [selectedHeroId, pool[0], pool[1]];
-      const enemies = pool.slice(2, 5);
+      const enemies = oppId ? [oppId, pool[2], pool[3]] : pool.slice(2, 5);
       state.heroes = [
         createHero(allies[0], "blue", true, 1),
         createHero(allies[1], "blue", false, 0),
@@ -3435,6 +3878,9 @@
         createHero(enemies[1], "red", false, 1),
         createHero(enemies[2], "red", false, 2),
       ];
+      if (state.mode === "online_host") {
+        state.heroes[3].isRemoteGuest = true;
+      }
       const dm = DIFF_MULT[difficulty] || DIFF_MULT.normal;
       state.heroes.filter((h) => h.team === "red").forEach((eh) => {
         eh.maxHp = Math.round(eh.maxHp * dm.hp);
@@ -4045,6 +4491,10 @@
     }
 
     function castPlayerSkill(slotIdx) {
+      if (net.active && net.role === "guest") {
+        net.sendGuestAction("skill", slotIdx);
+        return;
+      }
       const h = state.player;
       if (!h || h.dead || h.stunTimer > 0) return;
       const slot = h.activeSkills[slotIdx];
@@ -4053,7 +4503,14 @@
     }
 
     function castPlayerUlt() {
-      const h = state.player;
+      if (net.active && net.role === "guest") {
+        net.sendGuestAction("ult");
+        return;
+      }
+      castHeroUlt(state.player);
+    }
+
+    function castHeroUlt(h) {
       if (!h || h.dead || h.stunTimer > 0 || h.ultCharge < 100) return;
       h.ultCharge = 0;
       sfx.ult(h.heroId);
@@ -4524,6 +4981,24 @@
     function update(dt) {
       if (state.phase !== "playing" || (orientMode === "landscape" && window.innerHeight > window.innerWidth)) return;
 
+      // Guest mode: interpolate snapshots from Host & send local input
+      if (net.active && net.role === "guest") {
+        state.heroes.forEach((h) => {
+          if (h.netTx !== undefined) {
+            h.x += (h.netTx - h.x) * Math.min(1, dt * 14);
+            h.y += (h.netTy - h.y) * Math.min(1, dt * 14);
+          }
+        });
+        if (state.player) {
+          state.cam.x += (Math.max(viewW / 2, Math.min(WORLD_W - viewW / 2, state.player.x)) - state.cam.x) * Math.min(1, dt * 9);
+          state.cam.y += (Math.max(viewH / 2, Math.min(WORLD_H - viewH / 2, state.player.y)) - state.cam.y) * Math.min(1, dt * 9);
+        }
+        net.sendTimer += dt;
+        if (net.sendTimer >= 0.04) { net.sendTimer = 0; net.sendGuestInput(); }
+        updateHud();
+        return;
+      }
+
       if (state.ultFlashTimer > 0) {
         state.ultFlashTimer -= dt;
         if (state.ultFlashTimer <= 0.7) ui.ultFlash.classList.remove("show");
@@ -4574,8 +5049,15 @@
 
       if (state.timeLeft <= 0) {
         state.timeLeft = 0;
+        if (net.active && net.role === "host" && net.conn && net.conn.open) {
+          net.conn.send({ t: "end", bs: state.scores.blue, rs: state.scores.red });
+        }
         endMatch();
         return;
+      }
+      if (net.active && net.role === "host") {
+        net.snapTimer += dt;
+        if (net.snapTimer >= 0.05) { net.snapTimer = 0; net.sendSnapshot(); }
       }
 
       // Update goals vulnerability
@@ -4734,6 +5216,25 @@
               h.scoringGoal = null;
               h.scoreProg = Math.max(0, h.scoreProg - dt * 2);
             }
+          } else if (h.isRemoteGuest && net.active && net.role === "host") {
+            const ri = net.remoteInput;
+            const mag = Math.hypot(ri.mx, ri.my);
+            if (mag > 0.05) {
+              const spd = h.spd * (h.slowTimer > 0 ? 0.62 : 1) * (h.hasteTimer > 0 ? 1.25 : 1);
+              h.x += (ri.mx / Math.max(1, mag)) * spd * dt;
+              h.y += (ri.my / Math.max(1, mag)) * spd * dt;
+              h.angle = Math.atan2(ri.my, ri.mx);
+              h.scoringGoal = null;
+              h.scoreProg = 0;
+            }
+            if (ri.atk && h.atkTimer <= 0) {
+              fireBasicAttack(h);
+              h.scoringGoal = null;
+              h.scoreProg = 0;
+            }
+            const gGoal = state.goals.find((g) => g.team !== h.team && !g.destroyed && Math.hypot(h.x - g.x, h.y - g.y) <= g.r);
+            if (gGoal && h.energy > 0 && ri.score) h.scoringGoal = gGoal;
+            else if (!ri.score) { h.scoringGoal = null; h.scoreProg = Math.max(0, h.scoreProg - dt * 2); }
           } else {
             updateAI(h, dt);
           }
@@ -4970,10 +5471,12 @@
 
       ui.resBlue.textContent = b;
       ui.resRed.textContent = r;
-      if (b > r) {
+      const myScore = (p && p.team === "red") ? r : b;
+      const oppScore = (p && p.team === "red") ? b : r;
+      if (myScore > oppScore) {
         ui.resultBanner.textContent = "🏆 VICTORY!";
         ui.resultBanner.className = "result-banner win";
-      } else if (b < r) {
+      } else if (myScore < oppScore) {
         ui.resultBanner.textContent = "DEFEAT...";
         ui.resultBanner.className = "result-banner lose";
       } else {
@@ -6374,6 +6877,63 @@
       if (titleAnimId) cancelAnimationFrame(titleAnimId);
       titleAnimId = requestAnimationFrame(titlePreviewLoop);
     };
+
+    // Online modal button bindings
+    const onlineModal = document.getElementById("online-modal");
+    const openOnlineModal = () => {
+      sfx.unlock();
+      if (onlineModal) onlineModal.classList.remove("hidden");
+    };
+    const splashOnlineBtn = document.getElementById("splash-online-btn");
+    if (splashOnlineBtn) splashOnlineBtn.addEventListener("click", openOnlineModal);
+    const onlineOpenBtn = document.getElementById("online-open-btn");
+    if (onlineOpenBtn) onlineOpenBtn.addEventListener("click", openOnlineModal);
+    document.getElementById("net-close-btn").addEventListener("click", () => {
+      onlineModal.classList.add("hidden");
+    });
+    document.getElementById("net-create-btn").addEventListener("click", () => net.createRoom());
+    document.getElementById("net-join-btn").addEventListener("click", () => {
+      net.joinRoom(document.getElementById("room-code-input").value);
+    });
+    document.getElementById("net-start-btn").addEventListener("click", () => net.sendStart());
+    document.getElementById("net-copy-btn").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(net.roomCode);
+        net.setStatus(`コード「${net.roomCode}」をコピーしました！`);
+      } catch (_) {
+        net.setStatus(`コード「${net.roomCode}」を長押ししてコピーしてください。`);
+      }
+    });
+
+    // Bulletproof Mobile / Desktop Zoom Lock
+    ["gesturestart", "gesturechange", "gestureend"].forEach((ev) => {
+      document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+    });
+    document.addEventListener("touchstart", (e) => {
+      if (e.touches.length > 1) e.preventDefault();
+    }, { passive: false });
+    document.addEventListener("touchmove", (e) => {
+      if (e.touches.length > 1) e.preventDefault();
+    }, { passive: false });
+    let lastTouchEndTs = 0;
+    document.addEventListener("touchend", (e) => {
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
+      if (tag === "input" || tag === "textarea" || tag === "select") return;
+      const now = Date.now();
+      if (now - lastTouchEndTs <= 300) {
+        e.preventDefault();
+      }
+      lastTouchEndTs = now;
+    }, { passive: false });
+    document.addEventListener("wheel", (e) => {
+      if (e.ctrlKey || e.metaKey) e.preventDefault();
+    }, { passive: false });
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && ["+", "-", "=", "0"].includes(e.key)) {
+        e.preventDefault();
+      }
+    });
+
   })();
   </script>
 </body>
