@@ -1562,7 +1562,7 @@
 
     <!-- Dedicated Full-Screen Title Screen -->
     <div id="splash-screen">
-      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 1.6</span></div>
+      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 1.9</span></div>
       <h1 class="splash-logo">⚡ シナジー・ユナイト</h1>
       <p class="splash-sub">3レーンを駆け抜け、ランダム3択のスキルを組み合わせて最強のシナジーを作ろう！</p>
       <div id="splash-trio" class="splash-trio"></div>
@@ -1650,7 +1650,7 @@
     <!-- Online 1v1 + CPU Room Modal (PeerJS P2P) -->
     <div id="online-modal" class="overlay hidden" style="z-index:48">
       <div class="modal-card" style="max-width:560px">
-        <h2 class="draft-title">🌐 オンライン対戦（1v1＋CPU） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 1.6</span></h2>
+        <h2 class="draft-title">🌐 オンライン対戦（1v1＋CPU） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 1.9</span></h2>
         <p class="draft-sub">6ケタのルームコードで友達と直接対戦！残り4体はCPUが自動で参戦します。<br><span style="font-size:11px;color:#94a3b8;">※現在選択中のキャラがあなたの使用キャラになります（ホスト＝青 / ゲスト＝赤）</span></p>
 
         <div class="online-grid">
@@ -3323,7 +3323,7 @@
     // =========================================================================
     // GAME STATE
     // =========================================================================
-    const APP_VERSION = "1.6";
+    const APP_VERSION = "1.9";
     let selectedHeroId = "flamia";
     let rafId = null;
     let lastTime = 0;
@@ -3409,6 +3409,7 @@
         burnTimer: 0, burnDps: 0, burnFrom: null,
         slowTimer: 0,
         stunTimer: 0,
+        stunImmuneTimer: 0,
         hasteTimer: 0,
         emberTrailTimer: 0,
         dashTimer: 0, dashVx: 0, dashVy: 0,
@@ -4037,7 +4038,7 @@
         const hData = state.heroes.map((h) => [
           Math.round(h.x), Math.round(h.y), Number(h.angle.toFixed(2)),
           Math.round(h.hp), Math.round(h.maxHp), Math.round(h.shield),
-          h.lv, Math.round(h.xp), Number((h.scoreCd || 0).toFixed(1)), h.dead ? 1 : 0, Number(h.respawnTimer.toFixed(1)),
+          h.lv, Math.round(h.xp), Number((h.scoreCd || 0).toFixed(1)), h.dead ? 1 : 0, Number(h.respawnTimer.toFixed(1)), Number((h.respawnMax || 5).toFixed(1)),
           h.energy, h.scored, h.kos, h.dmgDealt,
           Math.round(h.ultCharge), h.invulnTimer > 0 ? 1 : 0,
           h.burnTimer > 0 ? 1 : 0, h.slowTimer > 0 ? 1 : 0, h.stunTimer > 0 ? 1 : 0,
@@ -4048,8 +4049,9 @@
           w.id, w.kind, Math.round(w.x), Math.round(w.y), Math.round(w.hp), Math.round(w.maxHp), w.dead ? 1 : 0,
         ]);
         const gData = state.goals.map((g) => [g.destroyed ? 1 : 0, Math.round(g.hp), g.vuln > 0 ? 1 : 0]);
-        const pData = state.projectiles.slice(0, 32).map((p) => [
+        const pData = state.projectiles.slice(0, 36).map((p) => [
           Math.round(p.x), Math.round(p.y), p.r, p.color, p.team === "blue" ? 0 : 1,
+          Math.round(p.vx || 0), Math.round(p.vy || 0), p.tag || "",
         ]);
         const oData = state.orbs.slice(0, 80).map((o) => [Math.round(o.x), Math.round(o.y), o.val]);
         const bData = state.berries.map((b) => (b.active ? 1 : 0));
@@ -4065,6 +4067,10 @@
           p: pData,
           o: oData,
           b: bData,
+          z: state.zones.slice(0, 18).map((z) => [Math.round(z.x), Math.round(z.y), z.r, z.color]),
+          sl: state.slashes.slice(0, 12).map((s) => [Math.round(s.x), Math.round(s.y), Number((s.angle || 0).toFixed(2)), s.r || 48, s.color || "#fde047", Number((s.life || 0.1).toFixed(2)), Number((s.maxLife || 0.2).toFixed(2))]),
+          sw: state.shockwaves.slice(0, 8).map((w) => [Math.round(w.x), Math.round(w.y), Math.round(w.r), w.width || 10, w.color || "#fde047", Number((w.life || 0.2).toFixed(2)), Number((w.maxLife || 0.5).toFixed(2))]),
+          lt: state.lightnings.slice(0, 8).map((l) => [Math.round(l.x1), Math.round(l.y1), Math.round(l.x2), Math.round(l.y2), Number((l.life || 0.1).toFixed(2)), l.color || "#fde047"]),
           cd: Number(state.countdown.toFixed(2)),
           sp: state.spurtAlerted ? 1 : 0,
           gpd: state.guestPendingDrafts,
@@ -4087,17 +4093,17 @@
             if (Math.hypot(h.netTx - h.x, h.netTy - h.y) > 220) { h.x = h.netTx; h.y = h.netTy; }
             h.angle = arr[2];
             h.hp = arr[3]; h.maxHp = arr[4]; h.shield = arr[5];
-            h.lv = arr[6]; h.xp = arr[7]; h.scoreCd = arr[8]; h.dead = arr[9] === 1; h.respawnTimer = arr[10];
-            h.energy = arr[11]; h.scored = arr[12]; h.kos = arr[13]; h.dmgDealt = arr[14];
-            h.ultCharge = arr[15];
-            h.invulnTimer = arr[16] ? 0.2 : 0;
-            h.burnTimer = arr[17] ? 0.2 : 0;
-            h.slowTimer = arr[18] ? 0.2 : 0;
-            h.stunTimer = arr[19] ? 0.2 : 0;
-            h.inBush = arr[20] === 1;
-            h.scoreProg = arr[21] / 100;
-            if (Array.isArray(arr[22])) {
-              h.activeSkills = arr[22].map((s) => ({ id: s[0], lv: s[1], cd: s[2] }));
+            h.lv = arr[6]; h.xp = arr[7]; h.scoreCd = arr[8]; h.dead = arr[9] === 1; h.respawnTimer = arr[10]; h.respawnMax = arr[11] || 5;
+            h.energy = arr[12]; h.scored = arr[13]; h.kos = arr[14]; h.dmgDealt = arr[15];
+            h.ultCharge = arr[16];
+            h.invulnTimer = arr[17] ? 0.2 : 0;
+            h.burnTimer = arr[18] ? 0.2 : 0;
+            h.slowTimer = arr[19] ? 0.2 : 0;
+            h.stunTimer = arr[20] ? 0.2 : 0;
+            h.inBush = arr[21] === 1;
+            h.scoreProg = arr[22] / 100;
+            if (Array.isArray(arr[23])) {
+              h.activeSkills = arr[23].map((s) => ({ id: s[0], lv: s[1], cd: s[2] }));
             }
           });
         }
@@ -4122,7 +4128,8 @@
         }
         if (Array.isArray(snap.p)) {
           state.projectiles = snap.p.map((arr) => ({
-            x: arr[0], y: arr[1], r: arr[2], color: arr[3], team: arr[4] === 0 ? "blue" : "red", life: 0.2,
+            x: arr[0], y: arr[1], r: arr[2], color: arr[3], team: arr[4] === 0 ? "blue" : "red",
+            vx: arr[5] || 0, vy: arr[6] || 0, tag: arr[7] || "", life: 0.2,
           }));
         }
         if (Array.isArray(snap.o)) {
@@ -4130,6 +4137,18 @@
         }
         if (Array.isArray(snap.b)) {
           snap.b.forEach((v, i) => { if (state.berries[i]) state.berries[i].active = v === 1; });
+        }
+        if (Array.isArray(snap.z)) {
+          state.zones = snap.z.map((arr) => ({ x: arr[0], y: arr[1], r: arr[2], color: arr[3] }));
+        }
+        if (Array.isArray(snap.sl)) {
+          state.slashes = snap.sl.map((arr) => ({ x: arr[0], y: arr[1], angle: arr[2], r: arr[3], color: arr[4], life: arr[5], maxLife: arr[6] }));
+        }
+        if (Array.isArray(snap.sw)) {
+          state.shockwaves = snap.sw.map((arr) => ({ x: arr[0], y: arr[1], r: arr[2], width: arr[3], color: arr[4], life: arr[5], maxLife: arr[6] }));
+        }
+        if (Array.isArray(snap.lt)) {
+          state.lightnings = snap.lt.map((arr) => ({ x1: arr[0], y1: arr[1], x2: arr[2], y2: arr[3], life: arr[4], color: arr[5] }));
         }
         if (snap.cd !== undefined) state.countdown = snap.cd;
         if (snap.sp === 1) ui.timerBox.classList.add("spurt");
@@ -4356,7 +4375,9 @@
       if (magLv > 0) amount *= (1 + magLv * 0.2);
       if ((h.passives.p_bounty || 0) > 0) amount *= (1 + h.passives.p_bounty * 0.25);
       h.xp += amount;
+      let leveledUp = false;
       while (h.lv < 12 && h.xp >= xpNeeded(h.lv)) {
+        leveledUp = true;
         h.xp -= xpNeeded(h.lv);
         h.lv++;
         recalcSynergies(h);
@@ -4373,7 +4394,7 @@
           aiPickSkill(h);
         }
       }
-      if (h.isPlayer && state.pendingDrafts > 0 && state.phase === "playing") {
+      if (leveledUp && h.isPlayer && state.pendingDrafts > 0 && state.phase === "playing") {
         if (state.mode === "training") {
           openDraft();
         } else {
@@ -4478,7 +4499,7 @@
         return;
       }
       if (h.dead) h.awaitingDraft = true;
-      ui.draftLv.textContent = h.lv;
+      ui.draftLv.textContent = state.pendingDrafts > 1 ? `${h.lv}（残り${state.pendingDrafts}回）` : String(h.lv);
       ui.draftGrid.innerHTML = "";
       mouse.down = false;
       touch.attack = false;
@@ -4693,10 +4714,14 @@
           target.burnFrom = attacker;
         }
         if (opts.slow || (attacker.passives.p_frost_aura || 0) > 0) {
-          target.slowTimer = Math.max(target.slowTimer, 2.2);
+          target.slowTimer = Math.max(target.slowTimer, 1.3);
         }
         if (opts.stun) {
-          target.stunTimer = Math.max(target.stunTimer, opts.stun);
+          if (!isHero || (target.stunImmuneTimer || 0) <= 0) {
+            const stDur = Math.min(0.85, opts.stun * 0.6);
+            target.stunTimer = Math.max(target.stunTimer, stDur);
+            if (isHero) target.stunImmuneTimer = 2.2;
+          }
         }
       }
 
@@ -5409,7 +5434,7 @@
       const dy = ty - h.y;
       const d = Math.hypot(dx, dy);
       if (d > 4) {
-        const spd = h.spd * (h.slowTimer > 0 ? 0.62 : 1) * (h.hasteTimer > 0 ? 1.25 : 1);
+        const spd = h.spd * (h.slowTimer > 0 ? 0.78 : 1) * (h.hasteTimer > 0 ? 1.25 : 1);
         h.x += (dx / d) * spd * dt;
         h.y += (dy / d) * spd * dt;
         h.angle = Math.atan2(dy, dx);
@@ -5598,6 +5623,7 @@
             h.burnTimer = 0;
             h.slowTimer = 0;
             h.stunTimer = 0;
+            h.stunImmuneTimer = 0;
             if (h.isDummy) { h.x = h.id === "dummy_1" ? 970 : 970; h.y = h.id === "dummy_1" ? 640 : 755; h.invulnTimer = 0; } else { h.x = h.team === "blue" ? 130 : WORLD_W - 130; h.y = 680 + (Math.random() - 0.5) * 80; }
             spawnParticles(h.x, h.y, "#67e8f9", 18, 120);
             if (h.isPlayer) spawnText(h.x, h.y - 36, "復活・無敵 3秒!", "#67e8f9", 16);
@@ -5610,6 +5636,7 @@
         h.scoreCd = Math.max(0, (h.scoreCd || 0) - dt);
         h.slowTimer = Math.max(0, h.slowTimer - dt);
         h.stunTimer = Math.max(0, h.stunTimer - dt);
+        h.stunImmuneTimer = Math.max(0, (h.stunImmuneTimer || 0) - dt);
         h.hasteTimer = Math.max(0, h.hasteTimer - dt);
         h.combatTimer = Math.max(0, h.combatTimer - dt);
         h.invulnTimer = Math.max(0, h.invulnTimer - dt);
@@ -5706,7 +5733,7 @@
 
             const mag = Math.hypot(mx, my);
             if (mag > 0.05) {
-              const spd = h.spd * (h.slowTimer > 0 ? 0.62 : 1) * (h.hasteTimer > 0 ? 1.25 : 1);
+              const spd = h.spd * (h.slowTimer > 0 ? 0.78 : 1) * (h.hasteTimer > 0 ? 1.25 : 1);
               h.x += (mx / Math.max(1, mag)) * spd * dt;
               h.y += (my / Math.max(1, mag)) * spd * dt;
               h.angle = Math.atan2(my, mx);
@@ -5742,7 +5769,7 @@
             const ri = net.remoteInput;
             const mag = Math.hypot(ri.mx, ri.my);
             if (mag > 0.05) {
-              const spd = h.spd * (h.slowTimer > 0 ? 0.62 : 1) * (h.hasteTimer > 0 ? 1.25 : 1);
+              const spd = h.spd * (h.slowTimer > 0 ? 0.78 : 1) * (h.hasteTimer > 0 ? 1.25 : 1);
               h.x += (ri.mx / Math.max(1, mag)) * spd * dt;
               h.y += (ri.my / Math.max(1, mag)) * spd * dt;
               h.angle = Math.atan2(ri.my, ri.mx);
@@ -6046,7 +6073,7 @@
       // Save to Synergy Codex (with Win Streak tracking!)
       const codex = loadCodex();
       codex.matches++;
-      if (b > r) {
+      if (myScore > oppScore) {
         codex.wins++;
         codex.streak = (codex.streak || 0) + 1;
         codex.bestStreak = Math.max(codex.bestStreak || 0, codex.streak);
@@ -6402,7 +6429,7 @@
       });
 
       state.projectiles.forEach((p) => {
-        const ang = Math.atan2(p.vy, p.vx);
+        const ang = Math.atan2(p.vy || 0, p.vx || 1);
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(ang);
@@ -7198,7 +7225,7 @@
       // Heroes
       state.heroes.forEach((h) => {
         if (h.dead) return;
-        if (!h.isPlayer && h.team !== "blue" && h.inBush && Math.hypot(h.x - state.player.x, h.y - state.player.y) > 135) return;
+        if (!h.isPlayer && state.player && h.team !== state.player.team && h.inBush && Math.hypot(h.x - state.player.x, h.y - state.player.y) > 135) return;
         ctx.fillStyle = h.isPlayer ? "#fde047" : (h.team === "blue" ? "#60a5fa" : "#f87171");
         ctx.beginPath();
         ctx.arc(mx + h.x * sx, my + h.y * sy, h.isPlayer ? 4 : 3, 0, Math.PI * 2);
