@@ -1545,7 +1545,7 @@
 
     <!-- Dedicated Full-Screen Title Screen -->
     <div id="splash-screen">
-      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 1.3</span></div>
+      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 1.5</span></div>
       <h1 class="splash-logo">⚡ シナジー・ユナイト</h1>
       <p class="splash-sub">3レーンを駆け抜け、ランダム3択のスキルを組み合わせて最強のシナジーを作ろう！</p>
       <div id="splash-trio" class="splash-trio"></div>
@@ -1632,7 +1632,7 @@
     <!-- Online 1v1 + CPU Room Modal (PeerJS P2P) -->
     <div id="online-modal" class="overlay hidden" style="z-index:48">
       <div class="modal-card" style="max-width:560px">
-        <h2 class="draft-title">🌐 オンライン対戦（1v1＋CPU） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 1.3</span></h2>
+        <h2 class="draft-title">🌐 オンライン対戦（1v1＋CPU） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 1.5</span></h2>
         <p class="draft-sub">6ケタのルームコードで友達と直接対戦！残り4体はCPUが自動で参戦します。<br><span style="font-size:11px;color:#94a3b8;">※現在選択中のキャラがあなたの使用キャラになります（ホスト＝青 / ゲスト＝赤）</span></p>
 
         <div class="online-grid">
@@ -3305,7 +3305,7 @@
     // =========================================================================
     // GAME STATE
     // =========================================================================
-    const APP_VERSION = "1.3";
+    const APP_VERSION = "1.5";
     let selectedHeroId = "flamia";
     let rafId = null;
     let lastTime = 0;
@@ -4033,7 +4033,7 @@
         const pData = state.projectiles.slice(0, 32).map((p) => [
           Math.round(p.x), Math.round(p.y), p.r, p.color, p.team === "blue" ? 0 : 1,
         ]);
-        const oData = state.orbs.slice(0, 40).map((o) => [Math.round(o.x), Math.round(o.y), o.val]);
+        const oData = state.orbs.slice(0, 80).map((o) => [Math.round(o.x), Math.round(o.y), o.val]);
         const bData = state.berries.map((b) => (b.active ? 1 : 0));
         this.conn.send({
           t: "snap",
@@ -4108,7 +4108,7 @@
           }));
         }
         if (Array.isArray(snap.o)) {
-          state.orbs = snap.o.map((arr) => ({ x: arr[0], y: arr[1], val: arr[2], r: 7 }));
+          state.orbs = snap.o.map((arr, idx) => ({ x: arr[0], y: arr[1], val: arr[2], r: 7, bob: state.elapsed * 4 + idx }));
         }
         if (Array.isArray(snap.b)) {
           snap.b.forEach((v, i) => { if (state.berries[i]) state.berries[i].active = v === 1; });
@@ -4253,7 +4253,7 @@
       }
       const dm = DIFF_MULT[difficulty] || DIFF_MULT.normal;
       const ehIsHuman = (h) => !!h.isRemoteGuest;
-      state.heroes.filter((h) => h.team === "red" && !ehIsHuman(h)).forEach((eh) => {
+      if (state.mode !== "online_host") state.heroes.filter((h) => h.team === "red" && !ehIsHuman(h)).forEach((eh) => {
         eh.maxHp = Math.round(eh.maxHp * dm.hp);
         eh.hp = eh.maxHp;
         eh.atk = Math.round(eh.atk * dm.atk);
@@ -4332,8 +4332,8 @@
     // =========================================================================
     // DRAFT MODAL (3-CHOICE LEVEL UP)
     // =========================================================================
-    function grantXp(h, amount) {
-      if (h.dead || h.lv >= 12) return;
+    function grantXp(h, amount, allowDead = false) {
+      if ((!allowDead && h.dead) || h.lv >= 12) return;
       const magLv = h.passives.p_magnet || 0;
       if (magLv > 0) amount *= (1 + magLv * 0.2);
       if ((h.passives.p_bounty || 0) > 0) amount *= (1 + h.passives.p_bounty * 0.25);
@@ -4813,13 +4813,22 @@
 
       if (killer && killer.heroId) {
         grantXp(killer, w.xp);
+        // Share 40% assist XP with nearby alive teammates so laning together stays balanced
+        if (w.kind !== "boss" && w.kind !== "falcon" && w.kind !== "golem") {
+          const assistXp = Math.max(10, Math.round(w.xp * 0.4));
+          state.heroes.forEach((ally) => {
+            if (ally !== killer && !ally.dead && ally.team === killer.team && Math.hypot(ally.x - w.x, ally.y - w.y) <= 340) {
+              grantXp(ally, assistXp);
+            }
+          });
+        }
         // Team XP for boss
         if (w.kind === "boss") {
           sfx.score();
           state.shake = Math.max(state.shake, 14);
           state.scores[killer.team] += 30;
           state.heroes.filter((h) => h.team === killer.team).forEach((ally) => {
-            grantXp(ally, 120);
+            grantXp(ally, 120, true);
             ally.energy = Math.min(ally.energyCap, ally.energy + 15);
           });
           // Enemy goals become instant-score vulnerable for 15s!
@@ -4836,7 +4845,7 @@
           sfx.score();
           state.scores[killer.team] += 10;
           state.heroes.filter((a) => a.team === killer.team).forEach((a) => {
-            grantXp(a, 75);
+            grantXp(a, 75, true);
             a.hasteTimer = Math.max(a.hasteTimer, 8.0);
           });
           showBanner(`🦅 ${killer.team === "blue" ? "味方" : "相手"}がウィンドファルコン討伐！ +10点＆全員加速8秒！`, 3.6);
@@ -4844,7 +4853,7 @@
           sfx.score();
           state.scores[killer.team] += 10;
           state.heroes.filter((a) => a.team === killer.team).forEach((a) => {
-            grantXp(a, 75);
+            grantXp(a, 75, true);
             gainShield(a, a.maxHp * 0.28);
           });
           showBanner(`🗿 ${killer.team === "blue" ? "味方" : "相手"}がガードゴーレム討伐！ +10点＆全員シールド！`, 3.6);
@@ -5587,6 +5596,11 @@
         h.combatTimer = Math.max(0, h.combatTimer - dt);
         h.invulnTimer = Math.max(0, h.invulnTimer - dt);
         h.jumpPadCd = Math.max(0, h.jumpPadCd - dt);
+        if (state.mode !== "training" && !h.isDummy && h.lv < 12) {
+          const avgLv = state.heroes.reduce((s, x) => s + x.lv, 0) / Math.max(1, state.heroes.length);
+          const passiveXpRate = h.lv < avgLv - 0.5 ? 3.8 : 2.2;
+          grantXp(h, passiveXpRate * dt);
+        }
         const ultRate = 1 + (h.passives.p_ult_charge || 0) * 0.3 + (h.combos.includes("goldrush") ? 0.3 : 0);
         h.ultCharge = Math.min(100, h.ultCharge + 2.4 * ultRate * dt);
         if ((h.passives.p_regen || 0) > 0 && h.hp < h.maxHp) {
@@ -6286,7 +6300,7 @@
 
       // 5. Energy Orbs
       state.orbs.forEach((o) => {
-        const y = o.y + Math.sin(o.bob) * 4;
+        const y = o.y + Math.sin(o.bob || 0) * 4;
         ctx.fillStyle = "rgba(253, 224, 71, 0.35)";
         ctx.beginPath(); ctx.arc(o.x, y, 12, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#facc15";
