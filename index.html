@@ -1562,7 +1562,7 @@
 
     <!-- Dedicated Full-Screen Title Screen -->
     <div id="splash-screen">
-      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 1.9</span></div>
+      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 2.0</span></div>
       <h1 class="splash-logo">⚡ シナジー・ユナイト</h1>
       <p class="splash-sub">3レーンを駆け抜け、ランダム3択のスキルを組み合わせて最強のシナジーを作ろう！</p>
       <div id="splash-trio" class="splash-trio"></div>
@@ -1650,7 +1650,7 @@
     <!-- Online 1v1 + CPU Room Modal (PeerJS P2P) -->
     <div id="online-modal" class="overlay hidden" style="z-index:48">
       <div class="modal-card" style="max-width:560px">
-        <h2 class="draft-title">🌐 オンライン対戦（1v1＋CPU） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 1.9</span></h2>
+        <h2 class="draft-title">🌐 オンライン対戦（1v1＋CPU） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 2.0</span></h2>
         <p class="draft-sub">6ケタのルームコードで友達と直接対戦！残り4体はCPUが自動で参戦します。<br><span style="font-size:11px;color:#94a3b8;">※現在選択中のキャラがあなたの使用キャラになります（ホスト＝青 / ゲスト＝赤）</span></p>
 
         <div class="online-grid">
@@ -2204,12 +2204,12 @@
       flamia: {
         id: "flamia",
         name: "フレイミア",
-        role: "アタック型（遠距離）",
+        role: "🏹 遠距離・普通（ポーク）",
         emoji: "🦊",
         color: "#f97316",
         colorLight: "#fdba74",
         desc: "炎の狐。高火力の遠距離ファイアボールと炎上シナジーで敵を一掃する。",
-        hp: 620, hpLv: 75, atk: 52, atkLv: 8, spd: 255, range: 295, atkCd: 0.44,
+        hp: 620, hpLv: 75, atk: 52, atkLv: 8, spd: 252, range: 305, atkCd: 0.44,
         bars: { atk: 92, def: 38, mob: 68 },
         startSkill: "blaze_line",
         basic: { type: "遠距離・炎弾", desc: "射程295の火球を連射。3発目は貫通＆高火力の強化炎弾になり、相手を炎上させる。" },
@@ -2218,12 +2218,12 @@
       volton: {
         id: "volton",
         name: "ボルトン",
-        role: "スピード型（機動）",
+        role: "⚡ 近距離・速い（ダイブ）",
         emoji: "⚡",
         color: "#eab308",
         colorLight: "#fef08a",
         desc: "雷の猫。素早いダッシュと連鎖電撃で戦場を駆け回りゴールを奪う。",
-        hp: 680, hpLv: 82, atk: 46, atkLv: 7, spd: 292, range: 175, atkCd: 0.36,
+        hp: 680, hpLv: 82, atk: 46, atkLv: 7, spd: 298, range: 170, atkCd: 0.35,
         bars: { atk: 76, def: 52, mob: 96 },
         startSkill: "thunder_dash",
         basic: { type: "近接・電撃爪", desc: "高速の2連爪で斬りつける。3発目は広範囲の強化斬撃となり、電撃タグで連鎖雷が発生！" },
@@ -2232,12 +2232,12 @@
       gaialon: {
         id: "gaialon",
         name: "ガイアロン",
-        role: "ディフェンス型（耐久）",
+        role: "🛡️ 近距離・遅い（ラッシュ）",
         emoji: "🐢",
         color: "#10b981",
         colorLight: "#6ee7b7",
         desc: "森の巨亀。圧倒的な耐久とシールド＆範囲妨害で味方とゴールを守り抜く。",
-        hp: 940, hpLv: 118, atk: 38, atkLv: 6, spd: 222, range: 145, atkCd: 0.50,
+        hp: 980, hpLv: 122, atk: 40, atkLv: 6, spd: 220, range: 145, atkCd: 0.48,
         bars: { atk: 52, def: 96, mob: 46 },
         startSkill: "earth_slam",
         basic: { type: "近接・衝撃波", desc: "重みのある範囲払い。3発目は威力＆範囲UPの強化攻撃で、氷結タグと組むと減速・スタン付与。" },
@@ -2246,12 +2246,12 @@
       frostlin: {
         id: "frostlin",
         name: "フロストリン",
-        role: "サポート・妨害型（中距離）",
+        role: "🏹 遠距離・普通（ポーク）",
         emoji: "🐰",
         color: "#38bdf8",
         colorLight: "#bae6fd",
         desc: "雪のうさぎ。敵を減速・凍結させ、味方の回復もこなす氷結の魔導士。",
-        hp: 700, hpLv: 86, atk: 44, atkLv: 7, spd: 248, range: 280, atkCd: 0.42,
+        hp: 700, hpLv: 86, atk: 44, atkLv: 7, spd: 250, range: 290, atkCd: 0.42,
         bars: { atk: 68, def: 64, mob: 64 },
         startSkill: "ice_shard",
         basic: { type: "遠距離・氷弾", desc: "射程280の冷気弾を飛ばす。3発目は貫通＆減速（氷結3なら凍結）付きの強化氷弾！" },
@@ -2260,12 +2260,12 @@
       zephyros: {
         id: "zephyros",
         name: "ゼフィロス",
-        role: "バランス型（中距離）",
+        role: "🏹 遠距離・普通（ポーク）",
         emoji: "🦅",
         color: "#14b8a6",
         colorLight: "#99f6e4",
         desc: "翠の鷹。圧倒的な手数と機動で風の刃を乱射する疾風の戦士。",
-        hp: 740, hpLv: 90, atk: 48, atkLv: 7, spd: 278, range: 255, atkCd: 0.34,
+        hp: 720, hpLv: 88, atk: 48, atkLv: 7, spd: 258, range: 278, atkCd: 0.35,
         bars: { atk: 80, def: 60, mob: 90 },
         startSkill: "wind_cutter",
         basic: { type: "中距離・風弾", desc: "攻撃間隔0.34秒の超高速ショット。3発目は貫通する強化攻撃になり、攻速ビルドで無双！" },
@@ -2274,12 +2274,12 @@
       mimicla: {
         id: "mimicla",
         name: "ミミックラ",
-        role: "スピード・奇襲型（近中）",
+        role: "⚡ 近距離・速い（ダイブ）",
         emoji: "🦝",
         color: "#a855f7",
         colorLight: "#e9d5ff",
         desc: "宝石のアライグマ。エナジー奪取と超速ゴールで逆転を狙うトリックスター。",
-        hp: 650, hpLv: 78, atk: 45, atkLv: 7, spd: 298, range: 205, atkCd: 0.36,
+        hp: 650, hpLv: 78, atk: 46, atkLv: 7, spd: 304, range: 175, atkCd: 0.35,
         bars: { atk: 72, def: 46, mob: 98 },
         startSkill: "gem_throw",
         basic: { type: "中距離・宝石弾", desc: "素早い移動と両立するテンポの良い弾。3発目は貫通＆高火力の強化攻撃で野生処理も高速。" },
@@ -2288,12 +2288,12 @@
       abyssul: {
         id: "abyssul",
         name: "アビスウル",
-        role: "アタック型（近接戦士）",
+        role: "🛡️ 近距離・遅い（ラッシュ）",
         emoji: "🐺",
         color: "#2563eb",
         colorLight: "#93c5fd",
         desc: "蒼い氷狼。凍気と盾で粘り強く戦うタイマン最強の前線ファイター。",
-        hp: 860, hpLv: 106, atk: 50, atkLv: 8, spd: 244, range: 155, atkCd: 0.44,
+        hp: 900, hpLv: 112, atk: 52, atkLv: 8, spd: 232, range: 152, atkCd: 0.43,
         bars: { atk: 84, def: 82, mob: 60 },
         startSkill: "frost_fang",
         basic: { type: "近接・狼撃", desc: "高火力の近接スラッシュ。3発目は広範囲の強化斬撃で、氷結タグと組むと相手を逃さず減速・凍結！" },
@@ -2302,7 +2302,7 @@
       luminaria: {
         id: "luminaria",
         name: "ルミナリア",
-        role: "サポート型（遠距離）",
+        role: "✨ 特殊",
         emoji: "🧚",
         color: "#f472b6",
         colorLight: "#fbcfe8",
@@ -3323,7 +3323,7 @@
     // =========================================================================
     // GAME STATE
     // =========================================================================
-    const APP_VERSION = "1.9";
+    const APP_VERSION = "2.0";
     let selectedHeroId = "flamia";
     let rafId = null;
     let lastTime = 0;
