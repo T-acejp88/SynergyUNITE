@@ -1602,7 +1602,7 @@
 
           <div class="online-box">
             <div style="font-weight:800; color:#fca5a5; font-size:14px;">🟥 部屋に参加（ゲスト）</div>
-            <input id="room-code-input" class="room-input" maxlength="6" placeholder="ABC123" autocomplete="off" autocapitalize="characters" />
+            <input id="room-code-input" class="room-input" maxlength="12" placeholder="ABC123" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="characters" enterkeyhint="go" />
             <button id="net-join-btn" class="primary-btn" style="padding:10px 14px; font-size:14px; background:linear-gradient(135deg,#ef4444,#b91c1c);">参加する</button>
             <div id="net-opp-hero" style="font-size:12px; color:#cbd5e1; margin-top:2px;">相手未接続</div>
           </div>
@@ -3513,6 +3513,26 @@
       sendTimer: 0,
       snapTimer: 0,
       prefix: "synergy-unite-pvp-",
+      connectTimer: null,
+      peerConfig() {
+        return {
+          debug: 0,
+          config: {
+            iceServers: [
+              { urls: "stun:stun.l.google.com:19302" },
+              { urls: "stun:stun1.l.google.com:19302" },
+              { urls: "stun:stun2.l.google.com:19302" },
+              { urls: "stun:global.stun.twilio.com:3478" }
+            ]
+          }
+        };
+      },
+      normalizeCode(raw) {
+        if (!raw) return "";
+        // Convert Japanese full-width alphanumeric characters to half-width ASCII
+        const half = String(raw).replace(/[！-～]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0));
+        return half.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+      },
       setStatus(msg) {
         const el = document.getElementById("net-status");
         if (el) el.textContent = msg;
@@ -3524,6 +3544,7 @@
         b.classList.toggle("show", !!show);
       },
       cleanup() {
+        if (this.connectTimer) { clearTimeout(this.connectTimer); this.connectTimer = null; }
         try { if (this.conn) this.conn.close(); } catch (_) {}
         try { if (this.peer) this.peer.destroy(); } catch (_) {}
         this.conn = null;
@@ -3547,56 +3568,101 @@
         for (let i = 0; i < 6; i++) s += chars[Math.floor(Math.random() * chars.length)];
         return s;
       },
-      ensurePeerJS() {
-        if (typeof Peer === "undefined") {
-          this.setStatus("通信ライブラリ（PeerJS）を読み込めませんでした。ネット接続を確認して再読み込みしてください。");
-          return false;
+      async ensurePeerJS() {
+        if (typeof Peer !== "undefined") return true;
+        this.setStatus("通信ライブラリを読み込み中...");
+        const urls = [
+          "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js",
+          "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"
+        ];
+        for (const u of urls) {
+          try {
+            await new Promise((res, rej) => {
+              const s = document.createElement("script");
+              s.src = u;
+              s.onload = res;
+              s.onerror = rej;
+              document.head.appendChild(s);
+            });
+            if (typeof Peer !== "undefined") return true;
+          } catch (_) {}
         }
-        return true;
+        this.setStatus("通信ライブラリ（PeerJS）を読み込めませんでした。ネット接続を確認して再読み込みしてください。");
+        return false;
       },
-      createRoom() {
-        if (!this.ensurePeerJS()) return;
+      async createRoom() {
+        if (!(await this.ensurePeerJS())) return;
         this.cleanup();
         this.role = "host";
         this.roomCode = this.genCode();
         document.getElementById("room-code-text").textContent = this.roomCode;
         document.getElementById("net-copy-btn").classList.remove("hidden");
         this.setStatus(`ルーム ${this.roomCode} を作成中...`);
-        this.peer = new Peer(this.prefix + this.roomCode, { debug: 0 });
+        this.peer = new Peer(this.prefix + this.roomCode, this.peerConfig());
         this.peer.on("open", () => {
-          this.setStatus(`待機中：友達にコード「${this.roomCode}」を送ってください！`);
+          this.setStatus(`待機中：友達にコード「${this.roomCode}」を送ってください！（この画面を閉じずに待機）`);
         });
         this.peer.on("connection", (conn) => {
-          if (this.conn) { conn.close(); return; }
+          if (this.conn && this.conn.open) { conn.close(); return; }
           this.conn = conn;
+          this.setStatus("相手からの接続を受信中...");
           this.bindHostConn(conn);
         });
+        this.peer.on("disconnected", () => {
+          this.setStatus("シグナリングサーバーから切断されました。再接続中...");
+          try { if (this.peer && !this.peer.destroyed) this.peer.reconnect(); } catch (_) {}
+        });
         this.peer.on("error", (err) => {
-          this.setStatus(`接続エラー: ${err.type || err.message}`);
+          const t = err && err.type ? err.type : "";
+          if (t === "unavailable-id") {
+            this.setStatus("コードが重複したため作り直します...");
+            setTimeout(() => this.createRoom(), 300);
+          } else {
+            this.setStatus(`ホスト接続エラー(${t}): ${err.message || "通信を確認してください"}`);
+          }
         });
       },
-      joinRoom(codeRaw) {
-        if (!this.ensurePeerJS()) return;
-        const code = (codeRaw || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+      async joinRoom(codeRaw) {
+        if (!(await this.ensurePeerJS())) return;
+        const code = this.normalizeCode(codeRaw);
+        const inp = document.getElementById("room-code-input");
+        if (inp) inp.value = code;
         if (code.length !== 6) {
-          this.setStatus("6ケタのルームコードを入力してください。");
+          this.setStatus(`6ケタのルームコードを入力してください（現在 ${code.length} 文字）`);
           return;
         }
         this.cleanup();
         this.role = "guest";
         this.roomCode = code;
-        this.setStatus(`ルーム ${code} に接続中...`);
-        this.peer = new Peer({ debug: 0 });
+        this.setStatus(`ルーム ${code} を検索して接続中...`);
+        this.peer = new Peer(this.peerConfig());
+        this.connectTimer = setTimeout(() => {
+          if (!this.conn || !this.conn.open) {
+            this.setStatus(`ルーム ${code} に接続できませんでした。ホストが「待機中」か、コードが合っているか確認してください（同じWi-Fiまたは別回線で再試行）。`);
+          }
+        }, 9000);
         this.peer.on("open", () => {
-          const conn = this.peer.connect(this.prefix + code, { reliable: true });
+          this.setStatus(`ルーム ${code} に接続要求を送信中...`);
+          const conn = this.peer.connect(this.prefix + code, { reliable: true, serialization: "json" });
           this.conn = conn;
           this.bindGuestConn(conn);
         });
         this.peer.on("error", (err) => {
-          this.setStatus(`接続エラー: ${err.type || err.message}（コードを確認してください）`);
+          if (this.connectTimer) { clearTimeout(this.connectTimer); this.connectTimer = null; }
+          const t = err && err.type ? err.type : "";
+          if (t === "peer-unavailable") {
+            this.setStatus(`部屋「${code}」が見つかりません。コードの打ち間違いや、ホストが画面を閉じていないか確認してください。`);
+          } else if (t === "network" || t === "server-error") {
+            this.setStatus("通信サーバーに接続できません。電波状況を確認して再試行してください。");
+          } else {
+            this.setStatus(`接続エラー(${t}): ${err.message || "コードを確認してください"}`);
+          }
         });
       },
       bindHostConn(conn) {
+        conn.on("error", (err) => {
+          this.setStatus(`データ接続エラー: ${err.message || err}`);
+        });
         conn.on("open", () => {
           this.setStatus("相手が接続しました！「バトル開始！」を押してください。");
           conn.send({ t: "hello", heroId: selectedHeroId });
@@ -3633,7 +3699,12 @@
         });
       },
       bindGuestConn(conn) {
+        conn.on("error", (err) => {
+          if (this.connectTimer) { clearTimeout(this.connectTimer); this.connectTimer = null; }
+          this.setStatus(`データ接続エラー: ${err.message || err}`);
+        });
         conn.on("open", () => {
+          if (this.connectTimer) { clearTimeout(this.connectTimer); this.connectTimer = null; }
           this.setStatus("接続成功！ホストの試合開始を待っています...");
           conn.send({ t: "hello", heroId: selectedHeroId });
         });
@@ -6892,8 +6963,21 @@
       onlineModal.classList.add("hidden");
     });
     document.getElementById("net-create-btn").addEventListener("click", () => net.createRoom());
+    const roomCodeInput = document.getElementById("room-code-input");
+    roomCodeInput.addEventListener("input", () => {
+      const n = net.normalizeCode(roomCodeInput.value);
+      if (roomCodeInput.value !== n) roomCodeInput.value = n;
+    });
+    roomCodeInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        roomCodeInput.blur();
+        net.joinRoom(roomCodeInput.value);
+      }
+    });
     document.getElementById("net-join-btn").addEventListener("click", () => {
-      net.joinRoom(document.getElementById("room-code-input").value);
+      roomCodeInput.blur();
+      net.joinRoom(roomCodeInput.value);
     });
     document.getElementById("net-start-btn").addEventListener("click", () => net.sendStart());
     document.getElementById("net-copy-btn").addEventListener("click", async () => {
@@ -6917,8 +7001,8 @@
     }, { passive: false });
     let lastTouchEndTs = 0;
     document.addEventListener("touchend", (e) => {
-      const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
-      if (tag === "input" || tag === "textarea" || tag === "select") return;
+      const t = e.target;
+      if (t && t.closest && t.closest("button, input, textarea, select, a, .modal-card, .char-card, .draft-card")) return;
       const now = Date.now();
       if (now - lastTouchEndTs <= 300) {
         e.preventDefault();
