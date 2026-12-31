@@ -1532,10 +1532,10 @@
     }
     #aim-pad {
       position: fixed;
-      width: 118px;
-      height: 118px;
-      margin-left: -59px;
-      margin-top: -59px;
+      width: 84px;
+      height: 84px;
+      margin-left: -42px;
+      margin-top: -42px;
       border-radius: 50%;
       pointer-events: none;
       z-index: 40;
@@ -1555,79 +1555,77 @@
     }
     #aim-pad-knob {
       position: relative;
-      width: 34px;
-      height: 34px;
+      width: 26px;
+      height: 26px;
       border-radius: 50%;
       background: radial-gradient(circle at 35% 35%, #fef08a, #38bdf8 70%, #0284c7);
       border: 2px solid #ffffff;
       box-shadow: 0 0 14px rgba(56, 189, 248, 0.9);
     }
 
-    /* Ver. 2.5 Ergonomic Thumb-Arc Action Pad (Bigger Circular Buttons, Zero Overlap) */
-    #action-panel .skills-row {
+    /* Ver. 2.6 Tight Fixed Bottom-Right Thumb Cluster (Portrait & Landscape Safe, All Circular) */
+    #btn-attack, #btn-s0, #btn-s1, #btn-s2, #btn-ult, #btn-score {
       position: fixed !important;
-      right: max(8px, env(safe-area-inset-right)) !important;
-      bottom: max(10px, env(safe-area-inset-bottom)) !important;
-      width: 260px !important;
-      height: 236px !important;
-      display: block !important;
-      pointer-events: none !important;
-      z-index: 15 !important;
-    }
-    #action-panel .skill-btn {
-      position: absolute !important;
       border-radius: 50% !important;
-      pointer-events: auto !important;
       margin: 0 !important;
       padding: 0 !important;
+      left: auto !important;
+      top: auto !important;
+      pointer-events: auto !important;
       display: flex !important;
       flex-direction: column !important;
       align-items: center !important;
       justify-content: center !important;
+      z-index: 25 !important;
+      box-sizing: border-box !important;
+      touch-action: none !important;
     }
     #btn-attack {
-      width: 88px !important;
-      height: 88px !important;
-      right: 4px !important;
-      bottom: 4px !important;
-      font-size: 13px !important;
+      width: 82px !important;
+      height: 82px !important;
+      right: calc(env(safe-area-inset-right, 0px) + 14px) !important;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 12px) !important;
+      font-size: 12px !important;
     }
-    #btn-attack .skill-icon { font-size: 32px !important; }
+    #btn-attack .skill-icon { font-size: 30px !important; }
     #btn-s0 {
-      width: 66px !important;
-      height: 66px !important;
-      right: 107px !important;
-      bottom: 5px !important;
+      width: 56px !important;
+      height: 56px !important;
+      right: calc(env(safe-area-inset-right, 0px) + 106px) !important;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 10px) !important;
     }
     #btn-s1 {
-      width: 66px !important;
-      height: 66px !important;
-      right: 93px !important;
-      bottom: 85px !important;
+      width: 56px !important;
+      height: 56px !important;
+      right: calc(env(safe-area-inset-right, 0px) + 92px) !important;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 76px) !important;
     }
     #btn-s2 {
-      width: 66px !important;
-      height: 66px !important;
-      right: 13px !important;
-      bottom: 109px !important;
+      width: 56px !important;
+      height: 56px !important;
+      right: calc(env(safe-area-inset-right, 0px) + 26px) !important;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 104px) !important;
     }
     #btn-ult {
-      width: 70px !important;
-      height: 70px !important;
-      right: 179px !important;
-      bottom: 49px !important;
+      width: 60px !important;
+      height: 60px !important;
+      right: calc(env(safe-area-inset-right, 0px) + 164px) !important;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 52px) !important;
     }
-    #btn-ult .skill-icon { font-size: 26px !important; }
+    #btn-ult .skill-icon { font-size: 24px !important; }
     #btn-score {
-      width: 62px !important;
-      height: 62px !important;
-      right: 101px !important;
-      bottom: 163px !important;
+      width: 52px !important;
+      height: 52px !important;
+      right: calc(env(safe-area-inset-right, 0px) + 150px) !important;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 124px) !important;
     }
-    .skill-btn .skill-icon { font-size: 24px !important; line-height: 1 !important; }
-    .skill-btn .skill-label { font-size: 9px !important; margin-top: 2px !important; max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #btn-s0 .skill-icon, #btn-s1 .skill-icon, #btn-s2 .skill-icon, #btn-score .skill-icon {
+      font-size: 22px !important;
+      line-height: 1 !important;
+    }
+    .skill-btn .skill-label { font-size: 8px !important; margin-top: 1px !important; max-width: 48px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .skill-btn .ult-pct { font-size: 10px !important; font-weight: 900 !important; }
-    .skill-btn .skill-key { font-size: 9px !important; top: 3px !important; left: 8px !important; }
+    .skill-btn .skill-key { font-size: 8px !important; top: 3px !important; left: 9px !important; }
   </style>
 </head>
 <body>
@@ -1743,7 +1741,7 @@
 
     <!-- Dedicated Full-Screen Title Screen -->
     <div id="splash-screen">
-      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 2.5</span></div>
+      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 2.6</span></div>
       <h1 class="splash-logo">⚡ シナジー・ユナイト</h1>
       <p class="splash-sub">3レーンを駆け抜け、ランダム3択のスキルを組み合わせて最強のシナジーを作ろう！</p>
       <div id="splash-trio" class="splash-trio"></div>
@@ -1841,7 +1839,7 @@
     <!-- Online 1v1 + CPU Room Modal (PeerJS P2P) -->
     <div id="online-modal" class="overlay hidden" style="z-index:48">
       <div class="modal-card" style="max-width:560px">
-        <h2 class="draft-title">🌐 オンライン対戦（1v1＋CPU） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 2.5</span></h2>
+        <h2 class="draft-title">🌐 オンライン対戦（1v1＋CPU） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 2.6</span></h2>
         <p class="draft-sub">6ケタのルームコードで友達と直接対戦！残り4体はCPUが自動で参戦します。<br><span style="font-size:11px;color:#94a3b8;">※現在選択中のキャラがあなたの使用キャラになります（ホスト＝青 / ゲスト＝赤）</span></p>
 
         <div class="online-grid">
@@ -2926,7 +2924,7 @@
     // Movable Drag-to-Aim Controller for Attack, Skills 1-3, and Ult!
     const aimPad = document.getElementById("aim-pad");
     const aimKnob = document.getElementById("aim-pad-knob");
-    const AIM_MAX = 46;
+    const AIM_MAX = 30;
     const startAim = (e, kind, slot = 0) => {
       sfx.unlock();
       e.stopPropagation();
@@ -3580,7 +3578,7 @@
     // =========================================================================
     // GAME STATE
     // =========================================================================
-    const APP_VERSION = "2.5";
+    const APP_VERSION = "2.6";
     let selectedHeroId = "flamia";
     let rafId = null;
     let lastTime = 0;
