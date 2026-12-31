@@ -1405,6 +1405,31 @@
       padding: 8px 12px;
       margin-top: 6px;
     }
+
+    #countdown-overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 60;
+      background: rgba(15, 23, 42, 0.28);
+    }
+    #countdown-overlay.show { display: flex; }
+    #countdown-text {
+      font-size: clamp(72px, 18vw, 136px);
+      font-weight: 900;
+      color: #fde047;
+      text-shadow: 0 6px 28px rgba(0, 0, 0, 0.75), 0 0 40px rgba(250, 204, 21, 0.65);
+      letter-spacing: 4px;
+      animation: cdPop 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes cdPop {
+      0% { transform: scale(1.65); opacity: 0; }
+      35% { transform: scale(0.95); opacity: 1; }
+      100% { transform: scale(1.0); opacity: 1; }
+    }
   </style>
 </head>
 <body>
@@ -1520,7 +1545,7 @@
 
     <!-- Dedicated Full-Screen Title Screen -->
     <div id="splash-screen">
-      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 1.0</span></div>
+      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 1.2</span></div>
       <h1 class="splash-logo">⚡ シナジー・ユナイト</h1>
       <p class="splash-sub">3レーンを駆け抜け、ランダム3択のスキルを組み合わせて最強のシナジーを作ろう！</p>
       <div id="splash-trio" class="splash-trio"></div>
@@ -1585,10 +1610,29 @@
     </div>
 
 
+
+    <div id="countdown-overlay"><div id="countdown-text">3</div></div>
+
+    <!-- Online Blind Hero Pick Modal -->
+    <div id="online-pick-modal" class="overlay hidden" style="z-index:49">
+      <div class="modal-card" style="max-width:740px">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+          <h2 class="draft-title" style="margin:0; font-size:20px;">🔒 キャラ選択（相手に非公開）</h2>
+          <div style="font-size:16px; font-weight:900; color:#fde047; background:rgba(15,23,42,0.8); padding:4px 14px; border-radius:999px; border:1px solid #facc15;">残り <span id="pick-timer">15</span>秒</div>
+        </div>
+        <p class="draft-sub" style="margin-bottom:8px;">決定すると相手の選択完了後にバトルが始まります（お互いのキャラは開始まで秘密！）</p>
+        <div id="online-pick-grid" class="char-grid"></div>
+        <div style="display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap; margin-top:10px;">
+          <button id="online-lock-btn" class="primary-btn" style="padding:12px 26px; font-size:15px;">🔒 このキャラで決定！</button>
+          <span id="online-pick-opp-status" style="font-size:13px; color:#cbd5e1; font-weight:700;">相手: 選択中...</span>
+        </div>
+      </div>
+    </div>
+
     <!-- Online 1v1 + CPU Room Modal (PeerJS P2P) -->
     <div id="online-modal" class="overlay hidden" style="z-index:48">
       <div class="modal-card" style="max-width:560px">
-        <h2 class="draft-title">🌐 オンライン対戦（1v1＋CPU） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 1.0</span></h2>
+        <h2 class="draft-title">🌐 オンライン対戦（1v1＋CPU） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 1.2</span></h2>
         <p class="draft-sub">6ケタのルームコードで友達と直接対戦！残り4体はCPUが自動で参戦します。<br><span style="font-size:11px;color:#94a3b8;">※現在選択中のキャラがあなたの使用キャラになります（ホスト＝青 / ゲスト＝赤）</span></p>
 
         <div class="online-grid">
@@ -3261,7 +3305,7 @@
     // =========================================================================
     // GAME STATE
     // =========================================================================
-    const APP_VERSION = "1.0";
+    const APP_VERSION = "1.2";
     let selectedHeroId = "flamia";
     let rafId = null;
     let lastTime = 0;
@@ -3295,6 +3339,10 @@
       bannerTimer: 0,
       pendingDrafts: 0,
       rerollsLeft: 2,
+      guestPendingDrafts: 0,
+      guestRerollsLeft: 2,
+      countdown: 0,
+      lastCountSec: -1,
       prevSynCount: {},
       prevCombos: new Set(),
       player: null,
@@ -3512,6 +3560,11 @@
       oppHeroId: "volton",
       myRematch: false,
       oppRematch: false,
+      pickTimer: 0,
+      pickInterval: null,
+      myLocked: false,
+      oppLocked: false,
+      inPickPhase: false,
       remoteInput: { mx: 0, my: 0, atk: false, score: false },
       sendTimer: 0,
       snapTimer: 0,
@@ -3556,6 +3609,10 @@
         this.active = false;
         this.myRematch = false;
         this.oppRematch = false;
+        this.stopPickTimer();
+        this.inPickPhase = false;
+        this.myLocked = false;
+        this.oppLocked = false;
         this.remoteInput = { mx: 0, my: 0, atk: false, score: false };
         this.setBadge(false);
         const startBtn = document.getElementById("net-start-btn");
@@ -3677,9 +3734,31 @@
         conn.on("data", (msg) => {
           if (!msg || !msg.t) return;
           if (msg.t === "hello") {
-            this.oppHeroId = HEROES[msg.heroId] ? msg.heroId : "volton";
             const oppEl = document.getElementById("net-opp-hero");
-            if (oppEl) oppEl.textContent = `相手: ${HEROES[this.oppHeroId].emoji} ${HEROES[this.oppHeroId].name}`;
+            if (oppEl) oppEl.textContent = "相手: 接続済み（キャラ非公開）";
+          } else if (msg.t === "pick_lock") {
+            this.oppHeroId = HEROES[msg.heroId] ? msg.heroId : "volton";
+            this.oppLocked = true;
+            this.updatePickOppStatus();
+            if (this.myLocked && this.oppLocked) {
+              this.stopPickTimer();
+              this.launchOnlineMatchFromPick();
+            }
+          } else if (msg.t === "draft_pick" && this.active && state.heroes[3]) {
+            const gh = state.heroes[3];
+            applySkill(gh, msg.skillId);
+            state.guestPendingDrafts = Math.max(0, state.guestPendingDrafts - 1);
+            if (state.guestPendingDrafts > 0) {
+              this.sendGuestDraft(gh);
+            } else {
+              gh.awaitingDraft = false;
+            }
+            this.sendSnapshot();
+          } else if (msg.t === "draft_reroll" && this.active && state.heroes[3]) {
+            if (state.guestRerollsLeft > 0) {
+              state.guestRerollsLeft--;
+              this.sendGuestDraft(state.heroes[3]);
+            }
           } else if (msg.t === "inp") {
             this.remoteInput.mx = Number(msg.mx) || 0;
             this.remoteInput.my = Number(msg.my) || 0;
@@ -3723,9 +3802,23 @@
         conn.on("data", (msg) => {
           if (!msg || !msg.t) return;
           if (msg.t === "hello") {
-            this.oppHeroId = HEROES[msg.heroId] ? msg.heroId : "flamia";
             const oppEl = document.getElementById("net-opp-hero");
-            if (oppEl) oppEl.textContent = `ホスト: ${HEROES[this.oppHeroId].emoji} ${HEROES[this.oppHeroId].name}`;
+            if (oppEl) oppEl.textContent = "ホスト: 接続済み（キャラ非公開）";
+          } else if (msg.t === "pick_phase") {
+            this.enterPickPhase();
+          } else if (msg.t === "pick_locked_notice") {
+            this.oppLocked = true;
+            this.updatePickOppStatus();
+          } else if (msg.t === "banner") {
+            showBanner(msg.msg, msg.dur || 3.2);
+          } else if (msg.t === "fx") {
+            if (msg.kind === "levelUp") sfx.levelUp();
+            else if (msg.kind === "ko") sfx.ko(msg.streak || 1);
+            else if (msg.kind === "score") sfx.score();
+            else if (msg.kind === "boss") sfx.boss();
+            else if (msg.kind === "ult") sfx.ult(msg.heroId || "");
+          } else if (msg.t === "draft") {
+            openGuestDraft(msg);
           } else if (msg.t === "start") {
             this.myRematch = false;
             this.oppRematch = false;
@@ -3784,6 +3877,123 @@
           setTimeout(() => this.sendStart(), 180);
         }
       },
+      stopPickTimer() {
+        if (this.pickInterval) { clearInterval(this.pickInterval); this.pickInterval = null; }
+      },
+      updatePickOppStatus() {
+        const el = document.getElementById("online-pick-opp-status");
+        if (!el) return;
+        el.textContent = this.oppLocked ? "相手: 🔒 選択完了！（キャラ非公開）" : "相手: 選択中...";
+        el.style.color = this.oppLocked ? "#86efac" : "#cbd5e1";
+      },
+      renderOnlinePickGrid() {
+        const grid = document.getElementById("online-pick-grid");
+        if (!grid) return;
+        grid.innerHTML = "";
+        Object.values(HEROES).forEach((h) => {
+          const card = document.createElement("div");
+          card.className = `char-card ${selectedHeroId === h.id ? "selected" : ""}`;
+          card.innerHTML = `
+            <div class="char-avatar"><img src="${IMG_ASSETS[h.id] || ""}" alt="${h.name}"></div>
+            <div class="char-name">${h.name}</div>
+            <div class="char-role">${h.role}</div>
+          `;
+          card.addEventListener("click", () => {
+            if (this.myLocked) return;
+            sfx.unlock();
+            selectedHeroId = h.id;
+            this.renderOnlinePickGrid();
+          });
+          grid.appendChild(card);
+        });
+      },
+      enterPickPhase() {
+        this.stopPickTimer();
+        this.inPickPhase = true;
+        this.myLocked = false;
+        this.oppLocked = false;
+        this.pickTimer = 15;
+        const om = document.getElementById("online-modal");
+        if (om) om.classList.add("hidden");
+        if (ui.splashScreen) ui.splashScreen.classList.add("hidden");
+        ui.titleModal.classList.add("hidden");
+        ui.resultModal.classList.add("hidden");
+        ui.draftModal.classList.add("hidden");
+        const pm = document.getElementById("online-pick-modal");
+        if (pm) pm.classList.remove("hidden");
+        const lockBtn = document.getElementById("online-lock-btn");
+        if (lockBtn) { lockBtn.disabled = false; lockBtn.textContent = "🔒 このキャラで決定！"; }
+        const tEl = document.getElementById("pick-timer");
+        if (tEl) tEl.textContent = String(this.pickTimer);
+        this.updatePickOppStatus();
+        this.renderOnlinePickGrid();
+        this.pickInterval = setInterval(() => {
+          this.pickTimer--;
+          const el = document.getElementById("pick-timer");
+          if (el) el.textContent = String(Math.max(0, this.pickTimer));
+          if (this.pickTimer <= 0) {
+            this.stopPickTimer();
+            if (!this.myLocked) this.lockPick();
+            if (this.role === "host" && !this.oppLocked) {
+              this.oppLocked = true;
+              this.launchOnlineMatchFromPick();
+            }
+          }
+        }, 1000);
+      },
+      lockPick() {
+        if (this.myLocked) return;
+        this.myLocked = true;
+        const lockBtn = document.getElementById("online-lock-btn");
+        if (lockBtn) { lockBtn.disabled = true; lockBtn.textContent = "✅ 決定済み（相手待ち）"; }
+        if (this.role === "guest" && this.conn && this.conn.open) {
+          this.conn.send({ t: "pick_lock", heroId: selectedHeroId });
+        } else if (this.role === "host") {
+          if (this.conn && this.conn.open) this.conn.send({ t: "pick_locked_notice" });
+          if (this.oppLocked) {
+            this.stopPickTimer();
+            this.launchOnlineMatchFromPick();
+          }
+        }
+      },
+      launchOnlineMatchFromPick() {
+        if (this.role !== "host" || !this.conn || !this.conn.open) return;
+        this.inPickPhase = false;
+        const pm = document.getElementById("online-pick-modal");
+        if (pm) pm.classList.add("hidden");
+        this.myRematch = false;
+        this.oppRematch = false;
+        this.active = true;
+        this.setBadge(true, "🌐 PvP (青)");
+        startMatch("online_host");
+        const roster = state.heroes.map((h) => ({ heroId: h.heroId, team: h.team }));
+        this.conn.send({ t: "start", roster });
+      },
+      sendGuestDraft(gh) {
+        if (!this.active || this.role !== "host" || !this.conn || !this.conn.open) return;
+        const opts = buildDraftOptions(gh);
+        if (opts.length === 0) {
+          state.guestPendingDrafts = 0;
+          gh.awaitingDraft = false;
+          return;
+        }
+        this.conn.send({
+          t: "draft",
+          lv: gh.lv,
+          optionIds: opts.map((s) => s.id),
+          rerolls: state.guestRerollsLeft,
+        });
+      },
+      sendBanner(msg, dur = 3.2) {
+        if (this.active && this.role === "host" && this.conn && this.conn.open) {
+          this.conn.send({ t: "banner", msg, dur });
+        }
+      },
+      sendFx(kind, extra = {}) {
+        if (this.active && this.role === "host" && this.conn && this.conn.open) {
+          this.conn.send({ t: "fx", kind, ...extra });
+        }
+      },
       sendStart() {
         if (this.role !== "host") {
           this.setStatus("ホスト側でのみ試合を開始できます。");
@@ -3796,15 +4006,8 @@
         try {
           this.myRematch = false;
           this.oppRematch = false;
-          this.active = true;
-          this.setBadge(true, "🌐 PvP (青)");
-          const om = document.getElementById("online-modal");
-          if (om) om.classList.add("hidden");
-          if (ui.splashScreen) ui.splashScreen.classList.add("hidden");
-          ui.resultModal.classList.add("hidden");
-          startMatch("online_host");
-          const roster = state.heroes.map((h) => ({ heroId: h.heroId, team: h.team }));
-          this.conn.send({ t: "start", roster });
+          this.conn.send({ t: "pick_phase" });
+          this.enterPickPhase();
         } catch (err) {
           this.setStatus(`試合開始エラー: ${err.message || err}`);
           showBanner(`⚠️ 開始エラー: ${err.message || err}`, 3.5);
@@ -3843,6 +4046,13 @@
           p: pData,
           o: oData,
           b: bData,
+          cd: Number(state.countdown.toFixed(2)),
+          sp: state.spurtAlerted ? 1 : 0,
+          gpd: state.guestPendingDrafts,
+          grr: state.guestRerollsLeft,
+          gsc: state.heroes[3] ? state.heroes[3].synCounts : {},
+          gcb: state.heroes[3] ? state.heroes[3].combos : [],
+          gps: state.heroes[3] ? state.heroes[3].passives : {},
         });
       },
       applySnapshot(snap) {
@@ -3902,6 +4112,16 @@
         if (Array.isArray(snap.b)) {
           snap.b.forEach((v, i) => { if (state.berries[i]) state.berries[i].active = v === 1; });
         }
+        if (snap.cd !== undefined) state.countdown = snap.cd;
+        if (snap.sp === 1) ui.timerBox.classList.add("spurt");
+        if (snap.gpd !== undefined) state.pendingDrafts = snap.gpd;
+        if (snap.grr !== undefined) state.rerollsLeft = snap.grr;
+        if (state.player) {
+          if (snap.gsc) state.player.synCounts = snap.gsc;
+          if (Array.isArray(snap.gcb)) state.player.combos = snap.gcb;
+          if (snap.gps) state.player.passives = snap.gps;
+          updateSynergyBar();
+        }
       },
       sendGuestInput() {
         if (!this.active || this.role !== "guest" || !this.conn || !this.conn.open) return;
@@ -3930,8 +4150,16 @@
       if (!sfx.bgmMuted) sfx.startBgm();
       if (rafId) cancelAnimationFrame(rafId);
       if (titleAnimId) { cancelAnimationFrame(titleAnimId); titleAnimId = null; }
+      const pm = document.getElementById("online-pick-modal");
+      if (pm) pm.classList.add("hidden");
+      net.stopPickTimer();
       state.mode = "online_guest";
       state.phase = "playing";
+      state.pendingDrafts = 0;
+      state.rerollsLeft = 2;
+      state.countdown = 3.6;
+      state.lastCountSec = -1;
+      ui.timerBox.classList.remove("spurt");
       state.timeLeft = MATCH_DURATION;
       state.elapsed = 0;
       state.scores = { blue: 0, red: 0 };
@@ -3992,6 +4220,11 @@
       state.shake = 0;
       state.pendingDrafts = 0;
       state.rerollsLeft = state.mode === "training" ? 99 : 2;
+      state.guestPendingDrafts = 0;
+      state.guestRerollsLeft = 2;
+      state.countdown = state.mode === "training" ? 0 : 3.6;
+      state.lastCountSec = -1;
+      ui.timerBox.classList.remove("spurt");
       state.prevSynCount = {};
       state.prevCombos = new Set();
 
@@ -4018,7 +4251,8 @@
         state.heroes[3].isRemoteGuest = true;
       }
       const dm = DIFF_MULT[difficulty] || DIFF_MULT.normal;
-      state.heroes.filter((h) => h.team === "red").forEach((eh) => {
+      const ehIsHuman = (h) => !!h.isRemoteGuest;
+      state.heroes.filter((h) => h.team === "red" && !ehIsHuman(h)).forEach((eh) => {
         eh.maxHp = Math.round(eh.maxHp * dm.hp);
         eh.hp = eh.maxHp;
         eh.atk = Math.round(eh.atk * dm.atk);
@@ -4113,6 +4347,9 @@
         if (h.isPlayer) {
           sfx.levelUp();
           state.pendingDrafts++;
+        } else if (h.isRemoteGuest && net.active && net.role === "host") {
+          state.guestPendingDrafts++;
+          net.sendFx("levelUp");
         } else {
           aiPickSkill(h);
         }
@@ -4168,14 +4405,60 @@
       return chosen;
     }
 
+    function openGuestDraft(msg) {
+      const h = state.player;
+      if (!h) return;
+      const options = (msg.optionIds || []).map((id) => SKILLS[id]).filter(Boolean);
+      if (options.length === 0) return;
+      ui.draftLv.textContent = msg.lv || h.lv;
+      ui.draftGrid.innerHTML = "";
+      mouse.down = false; touch.attack = false; touch.score = false;
+      options.forEach((sk) => {
+        const existingAct = h.activeSkills.find((a) => a.id === sk.id);
+        const existingPas = (h.passives && h.passives[sk.id]) || 0;
+        const nextLv = existingAct ? existingAct.lv + 1 : existingPas > 0 ? existingPas + 1 : 1;
+        const isSpec = sk.hero === h.heroId;
+        const card = document.createElement("div");
+        card.className = `draft-card ${isSpec ? "char-spec" : ""}`;
+        const tagBadges = sk.tags.map((t) => `<span class="badge syn">${SYN_TAGS[t].icon} ${SYN_TAGS[t].name}</span>`).join("");
+        card.innerHTML = `
+          <div class="draft-badge-row">
+            <span class="badge ${isSpec ? "spec" : "common"}">${isSpec ? "キャラ特有" : "全キャラ共通"}</span>
+            <span class="badge ${sk.type}">${sk.type === "active" ? "アクティブ" : "パッシブ"}</span>
+            ${tagBadges}
+          </div>
+          <div class="draft-icon">${sk.icon}</div>
+          <div class="draft-name">${sk.name} ${nextLv > 1 ? `<span style="color:#fcd34d;font-size:13px">Lv.${nextLv}</span>` : ""}</div>
+          <div class="draft-desc">${sk.desc}</div>
+        `;
+        card.addEventListener("click", () => {
+          sfx.unlock(); sfx.skill();
+          if (net.conn && net.conn.open) net.conn.send({ t: "draft_pick", skillId: sk.id });
+          ui.draftModal.classList.add("hidden");
+          updateHud();
+        });
+        ui.draftGrid.appendChild(card);
+      });
+      const rrBtn = document.getElementById("draft-reroll-btn");
+      if (rrBtn) {
+        const left = msg.rerolls !== undefined ? msg.rerolls : state.rerollsLeft;
+        rrBtn.textContent = `🎲 引き直し (残り${left})`;
+        rrBtn.disabled = left <= 0;
+        rrBtn.style.opacity = rrBtn.disabled ? "0.4" : "1";
+      }
+      ui.draftModal.classList.remove("hidden");
+    }
+
     function openDraft() {
       const h = state.player;
       const options = buildDraftOptions(h);
       if (options.length === 0) {
         state.pendingDrafts = 0;
+        h.awaitingDraft = false;
+        ui.draftModal.classList.add("hidden");
         return;
       }
-      state.phase = "draft";
+      if (h.dead) h.awaitingDraft = true;
       ui.draftLv.textContent = h.lv;
       ui.draftGrid.innerHTML = "";
       mouse.down = false;
@@ -4220,9 +4503,9 @@
           if (state.pendingDrafts > 0) {
             openDraft();
           } else {
+            h.awaitingDraft = false;
             ui.draftModal.classList.add("hidden");
             state.phase = "playing";
-            lastTime = performance.now();
           }
           updateHud();
         });
@@ -4461,6 +4744,9 @@
       victim.respawnTimer = victim.respawnMax;
       spawnParticles(victim.x, victim.y, victim.colorLight, 20, 170);
       spawnText(victim.x, victim.y - 20, "KO!", "#f87171", 22);
+      if (net.active && net.role === "host" && (victim.isRemoteGuest || (killer && killer.isRemoteGuest))) {
+        net.sendFx("ko", { streak: 1 });
+      }
       if (victim.isPlayer || (killer && killer.isPlayer)) {
         const nowTs = performance.now();
         if (killer && killer.isPlayer) {
@@ -4483,9 +4769,22 @@
 
       // Open queued 3-choice skill drafts when the player is KO'd!
       if (victim.isPlayer && state.mode !== "training" && state.pendingDrafts > 0) {
+        victim.awaitingDraft = true;
         setTimeout(() => {
           if (state.phase === "playing" && state.pendingDrafts > 0) {
             openDraft();
+          } else {
+            victim.awaitingDraft = false;
+          }
+        }, 420);
+      }
+      if (victim.isRemoteGuest && net.active && net.role === "host" && state.guestPendingDrafts > 0) {
+        victim.awaitingDraft = true;
+        setTimeout(() => {
+          if (state.phase === "playing" && state.guestPendingDrafts > 0) {
+            net.sendGuestDraft(victim);
+          } else {
+            victim.awaitingDraft = false;
           }
         }, 420);
       }
@@ -5117,8 +5416,44 @@
     function update(dt) {
       if (state.phase !== "playing" || (orientMode === "landscape" && window.innerHeight > window.innerWidth)) return;
 
-      // Guest mode: interpolate snapshots from Host & send local input
+      // Countdown overlay (3 -> 2 -> 1 -> GO!) shared by both Host & Guest
+      const cdEl = document.getElementById("countdown-overlay");
+      const cdTxt = document.getElementById("countdown-text");
+      if (state.countdown > 0) {
+        if (!(net.active && net.role === "guest")) state.countdown = Math.max(0, state.countdown - dt);
+        if (cdEl && cdTxt) {
+          cdEl.classList.add("show");
+          const sec = state.countdown > 0.6 ? Math.ceil(state.countdown - 0.6) : 0;
+          if (sec !== state.lastCountSec) {
+            state.lastCountSec = sec;
+            cdTxt.textContent = sec > 0 ? String(sec) : "GO!";
+            cdTxt.style.color = sec > 0 ? "#fde047" : "#4ade80";
+            cdTxt.style.animation = "none";
+            void cdTxt.offsetWidth;
+            cdTxt.style.animation = "";
+            if (sec > 0) sfx.hit(false, false, "frostlin");
+            else sfx.levelUp();
+          }
+        }
+      } else if (cdEl && cdEl.classList.contains("show")) {
+        cdEl.classList.remove("show");
+      }
+
+      // Guest mode: interpolate snapshots, tick banners/FX, send local input
       if (net.active && net.role === "guest") {
+        if (state.bannerTimer > 0) {
+          state.bannerTimer -= dt;
+          if (state.bannerTimer <= 0) ui.banner.classList.remove("show");
+        }
+        if (state.ultFlashTimer > 0) {
+          state.ultFlashTimer -= dt;
+          if (state.ultFlashTimer <= 0.7) ui.ultFlash.classList.remove("show");
+          if (state.ultFlashTimer <= 0) {
+            const cutEl = document.getElementById("ult-cutin");
+            if (cutEl) cutEl.classList.remove("show");
+          }
+        }
+        if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 28);
         state.heroes.forEach((h) => {
           if (h.netTx !== undefined) {
             h.x += (h.netTx - h.x) * Math.min(1, dt * 14);
@@ -5129,8 +5464,24 @@
           state.cam.x += (Math.max(viewW / 2, Math.min(WORLD_W - viewW / 2, state.player.x)) - state.cam.x) * Math.min(1, dt * 9);
           state.cam.y += (Math.max(viewH / 2, Math.min(WORLD_H - viewH / 2, state.player.y)) - state.cam.y) * Math.min(1, dt * 9);
         }
-        net.sendTimer += dt;
-        if (net.sendTimer >= 0.04) { net.sendTimer = 0; net.sendGuestInput(); }
+        if (state.countdown <= 0.6) {
+          net.sendTimer += dt;
+          if (net.sendTimer >= 0.04) { net.sendTimer = 0; net.sendGuestInput(); }
+        }
+        updateHud();
+        return;
+      }
+
+      // Freeze combat/timer on Host while 3-2-1 countdown is active (still tick banner & send snapshots!)
+      if (state.countdown > 0.6) {
+        if (state.bannerTimer > 0) {
+          state.bannerTimer -= dt;
+          if (state.bannerTimer <= 0) ui.banner.classList.remove("show");
+        }
+        if (net.active && net.role === "host") {
+          net.snapTimer += dt;
+          if (net.snapTimer >= 0.05) { net.snapTimer = 0; net.sendSnapshot(); }
+        }
         updateHud();
         return;
       }
@@ -5162,7 +5513,7 @@
       if (state.mode !== "training" && !state.spurtAlerted && state.timeLeft <= FINAL_SPURT) {
         state.spurtAlerted = true;
         sfx.boss();
-        showBanner("🔥 ラストスパート！ 残り1分はすべてのゴールが2倍スコア！", 4.0);
+        showBanner("🔥 ラストスパート！ 残り1分はすべてのゴールが2倍スコア！", 4.0); net.sendBanner("🔥 ラストスパート！ 残り1分はすべてのゴールが2倍スコア！", 4.0); net.sendFx("boss");
         ui.timerBox.classList.add("spurt");
       }
 
@@ -5172,7 +5523,7 @@
         sfx.boss();
         state.wilds.push(createWild(1200, 270, "falcon", 97));
         state.wilds.push(createWild(1200, 1090, "golem", 98));
-        showBanner("⚡ 上下に中ボス出現！ ファルコン(加速) ＆ ゴーレム(盾)！", 3.8);
+        showBanner("⚡ 上下に中ボス出現！ ファルコン(加速) ＆ ゴーレム(盾)！", 3.8); net.sendBanner("⚡ 上下に中ボス出現！ ファルコン(加速) ＆ ゴーレム(盾)！", 3.8); net.sendFx("boss");
       }
 
       // Boss spawn at 2:00 remaining (60s elapsed)
@@ -5180,7 +5531,7 @@
         state.bossSpawned = true;
         sfx.boss();
         state.wilds.push(createWild(WORLD_W / 2, WORLD_H / 2, "boss", 99));
-        showBanner("🐉 中央に【レジェンド巨神】が出現！ 討伐で+30点＆ゴール弱体化！", 4.2);
+        showBanner("🐉 中央に【レジェンド巨神】が出現！ 討伐で+30点＆ゴール弱体化！", 4.2); net.sendBanner("🐉 中央に【レジェンド巨神】が出現！ 討伐で+30点＆ゴール弱体化！", 4.2); net.sendFx("boss");
       }
 
       if (state.timeLeft <= 0) {
@@ -5210,8 +5561,8 @@
       // Update Heroes
       for (const h of state.heroes) {
         if (h.dead) {
-          h.respawnTimer -= dt;
-          if (h.respawnTimer <= 0) {
+          if (h.respawnTimer > 0) h.respawnTimer = Math.max(0, h.respawnTimer - dt);
+          if (h.respawnTimer <= 0 && !h.awaitingDraft) {
             h.dead = false;
             h.hp = h.maxHp;
             h.invulnTimer = 3.0;
@@ -5598,6 +5949,8 @@
 
     function endMatch() {
       state.phase = "ended";
+      ui.draftModal.classList.add("hidden");
+      state.heroes.forEach((h) => { h.awaitingDraft = false; });
       net.myRematch = false;
       net.oppRematch = false;
       if (net.active && net.conn && net.conn.open) {
@@ -5772,7 +6125,7 @@
       if (p.dead && state.phase === "playing") {
         ui.respawnOverlay.classList.remove("hidden");
         const remain = Math.max(0, p.respawnTimer);
-        ui.respawnSec.textContent = remain.toFixed(1);
+        ui.respawnSec.textContent = (remain <= 0.05 && (p.awaitingDraft || !ui.draftModal.classList.contains("hidden"))) ? "選択待ち" : remain.toFixed(1);
         const maxT = p.respawnMax || 5;
         ui.respawnFill.style.width = `${Math.min(100, ((maxT - remain) / maxT) * 100)}%`;
       } else {
@@ -6823,6 +7176,12 @@
       }
     });
     document.getElementById("draft-reroll-btn").addEventListener("click", () => {
+      if (net.active && net.role === "guest") {
+        if (state.rerollsLeft <= 0) return;
+        sfx.unlock(); sfx.hit(false, false, "mimicla");
+        if (net.conn && net.conn.open) net.conn.send({ t: "draft_reroll" });
+        return;
+      }
       if (state.mode !== "training" && state.rerollsLeft <= 0) return;
       sfx.unlock(); sfx.hit(false, false, "mimicla");
       if (state.mode !== "training") state.rerollsLeft--;
@@ -7060,6 +7419,7 @@
       net.joinRoom(roomCodeInput.value);
     });
     document.getElementById("net-start-btn").addEventListener("click", () => net.sendStart());
+    document.getElementById("online-lock-btn").addEventListener("click", () => net.lockPick());
     document.getElementById("net-copy-btn").addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText(net.roomCode);
