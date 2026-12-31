@@ -1760,7 +1760,7 @@
 
     <!-- Dedicated Full-Screen Title Screen -->
     <div id="splash-screen">
-      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 3.8</span></div>
+      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 3.9</span></div>
       <h1 class="splash-logo">⚡ シナジー・ユナイト</h1>
       <p class="splash-sub">3レーンを駆け抜け、ランダム3択のスキルを組み合わせて最強のシナジーを作ろう！</p>
       <div id="splash-trio" class="splash-trio"></div>
@@ -1858,7 +1858,7 @@
     <!-- Online 1v1 + CPU Room Modal (PeerJS P2P) -->
     <div id="online-modal" class="overlay hidden" style="z-index:48">
       <div class="modal-card" style="max-width:560px">
-        <h2 class="draft-title">🌐 オンライン対戦（1v1＋CPU） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 3.8</span></h2>
+        <h2 class="draft-title">🌐 オンライン対戦（1v1＋CPU） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 3.9</span></h2>
         <p class="draft-sub">6ケタのルームコードで友達と直接対戦！残り4体はCPUが自動で参戦します。<br><span style="font-size:11px;color:#94a3b8;">※現在選択中のキャラがあなたの使用キャラになります（ホスト＝青 / ゲスト＝赤）</span></p>
 
         <div class="online-grid">
@@ -3781,7 +3781,7 @@
     // =========================================================================
     // GAME STATE
     // =========================================================================
-    const APP_VERSION = "3.8";
+    const APP_VERSION = "3.9";
     let selectedHeroId = "flamia";
     let rafId = null;
     let lastTime = 0;
@@ -4825,11 +4825,11 @@
 
     function createWild(x, y, kind, id) {
       const cfg = kind === "boss"
-        ? { hp: 2050, r: 44, xp: 180, energy: 30, emoji: "🐉", color: "#a855f7", name: "レジェンド巨神", respawn: 999 }
+        ? { hp: 4600, r: 44, xp: 180, energy: 24, emoji: "🐉", color: "#a855f7", name: "レジェンド巨神", respawn: 999 }
         : kind === "falcon"
-          ? { hp: 620, r: 30, xp: 110, energy: 14, emoji: "🦅", color: "#0ea5e9", name: "ウィンドファルコン", respawn: 48 }
+          ? { hp: 1750, r: 30, xp: 110, energy: 14, emoji: "🦅", color: "#0ea5e9", name: "ウィンドファルコン", respawn: 48 }
         : kind === "golem"
-          ? { hp: 700, r: 31, xp: 110, energy: 14, emoji: "🗿", color: "#10b981", name: "ガードゴーレム", respawn: 48 }
+          ? { hp: 1950, r: 31, xp: 110, energy: 14, emoji: "🗿", color: "#10b981", name: "ガードゴーレム", respawn: 48 }
         : kind === "big"
           ? { hp: 360, r: 24, xp: 65, energy: 10, emoji: "🐗", color: "#f59e0b", name: "ビッグ", respawn: 22 }
           : kind === "mid"
@@ -5374,17 +5374,17 @@
         if (w.kind === "boss") {
           sfx.score();
           state.shake = Math.max(state.shake, 14);
-          state.scores[killer.team] += 30;
+          state.scores[killer.team] += 24;
           state.heroes.filter((h) => h.team === killer.team).forEach((ally) => {
-            grantXp(ally, 120, true);
-            ally.energy = Math.min(ally.energyCap, ally.energy + 15);
+            grantXp(ally, 100, true);
+            ally.energy = Math.min(ally.energyCap, ally.energy + 12);
           });
-          // Enemy goals become instant-score vulnerable for 15s!
+          // Enemy goals become instant-score vulnerable for 10s (comeback window, not overpowering)
           state.goals.filter((g) => g.team !== killer.team && !g.destroyed).forEach((g) => {
-            g.vuln = 15;
+            g.vuln = 10;
           });
           const teamLabel = killer.team === "blue" ? "🔵味方チーム" : "🔴相手チーム";
-          showBanner(`🐉 ${teamLabel}がレジェンド巨神を討伐！ +30点＆ゴール弱体化！`, 4.2);
+          showBanner(`🐉 ${teamLabel}がレジェンド巨神を討伐！ +24点＆ゴール10秒弱体化！`, 4.2);
           state.hitstop = Math.max(state.hitstop, 0.075);
           spawnOrbs(w.x, w.y, w.energy, 6);
           return;
@@ -5394,17 +5394,19 @@
           state.scores[killer.team] += 10;
           state.heroes.filter((a) => a.team === killer.team).forEach((a) => {
             grantXp(a, 75, true);
-            a.hasteTimer = Math.max(a.hasteTimer, 8.0);
+            a.hasteTimer = Math.max(a.hasteTimer, 7.0);
+            if (!a.dead) a.hp = Math.min(a.maxHp, a.hp + a.maxHp * 0.15);
           });
-          showBanner(`🦅 ${killer.team === "blue" ? "味方" : "相手"}がウィンドファルコン討伐！ +10点＆全員加速8秒！`, 3.6);
+          showBanner(`🦅 ${killer.team === "blue" ? "味方" : "相手"}がウィンドファルコン討伐！ +10点＆全員加速7秒・回復！`, 3.6);
         } else if (w.kind === "golem") {
           sfx.score();
           state.scores[killer.team] += 10;
           state.heroes.filter((a) => a.team === killer.team).forEach((a) => {
             grantXp(a, 75, true);
-            gainShield(a, a.maxHp * 0.28);
+            gainShield(a, a.maxHp * 0.24);
+            if (!a.dead) a.hp = Math.min(a.maxHp, a.hp + a.maxHp * 0.15);
           });
-          showBanner(`🗿 ${killer.team === "blue" ? "味方" : "相手"}がガードゴーレム討伐！ +10点＆全員シールド！`, 3.6);
+          showBanner(`🗿 ${killer.team === "blue" ? "味方" : "相手"}がガードゴーレム討伐！ +10点＆全員シールド・回復！`, 3.6);
         }
         killer.ultCharge = Math.min(100, killer.ultCharge + 8);
       }
@@ -6481,21 +6483,45 @@
         ui.timerBox.classList.add("spurt");
       }
 
+      // Pre-spawn warning: Mini-bosses (23s)
+      if (!state.miniBossWarned && state.elapsed >= 23 && !state.miniBossSpawned) {
+        state.miniBossWarned = true;
+        showBanner("⚠️ まもなく上下に中ボス降臨！ 5秒後に出現！", 3.2);
+        net.sendBanner("⚠️ まもなく上下に中ボス降臨！ 5秒後に出現！", 3.2);
+      }
       // Mid-game Mini-bosses on Top & Bottom lanes (elapsed 28s)
       if (!state.miniBossSpawned && state.elapsed >= 28) {
         state.miniBossSpawned = true;
         sfx.boss();
+        state.shake = Math.max(state.shake, 9);
         state.wilds.push(createWild(1200, 270, "falcon", 97));
         state.wilds.push(createWild(1200, 1090, "golem", 98));
-        showBanner("⚡ 上下に中ボス出現！ ファルコン(加速) ＆ ゴーレム(盾)！", 3.8); net.sendBanner("⚡ 上下に中ボス出現！ ファルコン(加速) ＆ ゴーレム(盾)！", 3.8); net.sendFx("boss");
+        state.shockwaves.push({ x: 1200, y: 270, r: 16, maxR: 210, width: 8, color: "#38bdf8", life: 0.75, maxLife: 0.75 });
+        state.shockwaves.push({ x: 1200, y: 1090, r: 16, maxR: 210, width: 8, color: "#4ade80", life: 0.75, maxLife: 0.75 });
+        spawnParticles(1200, 270, "#38bdf8", 32, 230);
+        spawnParticles(1200, 1090, "#4ade80", 32, 230);
+        showBanner("⚡ 上下に中ボス出現！ ファルコン(加速) ＆ ゴーレム(盾)！", 4.0); net.sendBanner("⚡ 上下に中ボス出現！ ファルコン(加速) ＆ ゴーレム(盾)！", 4.0); net.sendFx("boss");
       }
 
-      // Boss spawn at 2:00 remaining (60s elapsed)
+      // Pre-spawn warning: Central Boss (50s)
+      if (!state.bossWarned && state.elapsed >= 50 && !state.bossSpawned) {
+        state.bossWarned = true;
+        sfx.boss();
+        state.shake = Math.max(state.shake, 5);
+        showBanner("⚠️ 中央に異変… 8秒後に【レジェンド巨神】が出現！ 集合せよ！", 3.6);
+        net.sendBanner("⚠️ 中央に異変… 8秒後に【レジェンド巨神】が出現！ 集合せよ！", 3.6);
+      }
+      // Boss spawn at 2:00 remaining (58s elapsed)
       if (!state.bossSpawned && state.elapsed >= 58) {
         state.bossSpawned = true;
         sfx.boss();
+        state.shake = Math.max(state.shake, 16);
         state.wilds.push(createWild(WORLD_W / 2, WORLD_H / 2, "boss", 99));
-        showBanner("🐉 中央に【レジェンド巨神】が出現！ 討伐で+30点＆ゴール弱体化！", 4.2); net.sendBanner("🐉 中央に【レジェンド巨神】が出現！ 討伐で+30点＆ゴール弱体化！", 4.2); net.sendFx("boss");
+        state.shockwaves.push({ x: WORLD_W / 2, y: WORLD_H / 2, r: 18, maxR: 320, width: 11, color: "#c084fc", life: 0.95, maxLife: 0.95 });
+        state.shockwaves.push({ x: WORLD_W / 2, y: WORLD_H / 2, r: 10, maxR: 220, width: 7, color: "#fde047", life: 0.75, maxLife: 0.75 });
+        spawnParticles(WORLD_W / 2, WORLD_H / 2, "#c084fc", 46, 270);
+        spawnParticles(WORLD_W / 2, WORLD_H / 2, "#fde047", 28, 220);
+        showBanner("🐉 【レジェンド巨神】降臨！ 討伐で+24点＆ゴール10秒弱体化！", 4.6); net.sendBanner("🐉 【レジェンド巨神】降臨！ 討伐で+24点＆ゴール10秒弱体化！", 4.6); net.sendFx("boss");
       }
 
       if (state.timeLeft <= 0) {
