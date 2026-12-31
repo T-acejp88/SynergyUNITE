@@ -1792,7 +1792,7 @@
 
     <!-- Dedicated Full-Screen Title Screen -->
     <div id="splash-screen">
-      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 4.2</span></div>
+      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 4.3</span></div>
       <h1 class="splash-logo">⚡ シナジー・ユナイト</h1>
       <p class="splash-sub">3レーンを駆け抜け、ランダム3択のスキルを組み合わせて最強のシナジーを作ろう！</p>
       <div id="splash-trio" class="splash-trio"></div>
@@ -1889,9 +1889,9 @@
 
     <!-- Online 1v1 + CPU Room Modal (PeerJS P2P) -->
     <div id="online-modal" class="overlay hidden" style="z-index:48">
-      <div class="modal-card" style="max-width:560px">
-        <h2 class="draft-title">🌐 オンライン対戦（1v1＋CPU） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 4.2</span></h2>
-        <p class="draft-sub">6ケタのルームコードで友達と直接対戦！残り4体はCPUが自動で参戦します。<br><span style="font-size:11px;color:#94a3b8;">※現在選択中のキャラがあなたの使用キャラになります（ホスト＝青 / ゲスト＝赤）</span></p>
+      <div class="modal-card" style="max-width:640px; max-height:92vh; overflow-y:auto;">
+        <h2 class="draft-title">🌐 オンライン対戦（最大3v3・6人） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 4.3</span></h2>
+        <p class="draft-sub">6ケタのルームコードで最大6人まで対戦！空いた枠にはCPUが自動参戦します。<br><span style="font-size:11px;color:#94a3b8;">※ホストはチーム編成とCPU難易度を変更できます</span></p>
 
         <div class="online-grid">
           <div class="online-box">
@@ -1906,7 +1906,30 @@
             <div style="font-weight:800; color:#fca5a5; font-size:14px;">🟥 部屋に参加（ゲスト）</div>
             <input id="room-code-input" class="room-input" maxlength="12" placeholder="ABC123" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="characters" enterkeyhint="go" />
             <button id="net-join-btn" class="primary-btn" style="padding:10px 14px; font-size:14px; background:linear-gradient(135deg,#ef4444,#b91c1c);">参加する</button>
-            <div id="net-opp-hero" style="font-size:12px; color:#cbd5e1; margin-top:2px;">相手未接続</div>
+            <div id="net-opp-hero" style="font-size:12px; color:#cbd5e1; margin-top:2px;">参加者: 待機中</div>
+          </div>
+        </div>
+
+        <!-- 6-player 3v3 Lobby Roster + Host Controls -->
+        <div id="net-lobby-panel" class="hidden" style="margin-top:12px; padding:12px; border-radius:14px; background:rgba(15,23,42,0.75); border:1px solid rgba(148,163,184,0.28); text-align:left;">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
+            <div style="font-size:13px; font-weight:900; color:#fde047;">👥 ルームメンバー（最大6人・空き枠はCPU）</div>
+            <div id="net-diff-wrap" style="display:flex; align-items:center; gap:6px; font-size:12px;">
+              <span style="color:#cbd5e1; font-weight:700;">CPU強さ:</span>
+              <button class="icon-btn net-diff-btn" data-diff="easy" style="padding:4px 9px; font-size:11px;">かんたん</button>
+              <button class="icon-btn net-diff-btn" data-diff="normal" style="padding:4px 9px; font-size:11px;">ふつう</button>
+              <button class="icon-btn net-diff-btn" data-diff="hard" style="padding:4px 9px; font-size:11px;">むずかしい</button>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div style="background:rgba(30,58,138,0.28); border:1px solid rgba(96,165,250,0.4); border-radius:10px; padding:8px;">
+              <div style="font-size:12px; font-weight:900; color:#93c5fd; margin-bottom:6px;">🟦 ブルーチーム（3枠）</div>
+              <div id="net-team-blue" style="display:flex; flex-direction:column; gap:5px;"></div>
+            </div>
+            <div style="background:rgba(127,29,29,0.28); border:1px solid rgba(248,113,113,0.4); border-radius:10px; padding:8px;">
+              <div style="font-size:12px; font-weight:900; color:#fca5a5; margin-bottom:6px;">🟥 レッドチーム（3枠）</div>
+              <div id="net-team-red" style="display:flex; flex-direction:column; gap:5px;"></div>
+            </div>
           </div>
         </div>
 
@@ -3848,7 +3871,7 @@
     // =========================================================================
     // GAME STATE
     // =========================================================================
-    const APP_VERSION = "4.2";
+    const APP_VERSION = "4.3";
     let selectedHeroId = "flamia";
     let rafId = null;
     let lastTime = 0;
@@ -4115,7 +4138,14 @@
     const net = {
       peer: null,
       conn: null,
-      role: null, // null | "host" | "guest"
+      guestConns: new Map(),
+      guestInputs: new Map(),
+      guestPendingDrafts: {},
+      guestRerolls: {},
+      slots: [],
+      mySlotIdx: 0,
+      cpuDiff: "normal",
+      role: null,
       active: false,
       roomCode: "",
       oppHeroId: "volton",
@@ -4126,7 +4156,7 @@
       myLocked: false,
       oppLocked: false,
       inPickPhase: false,
-      remoteInput: { mx: 0, my: 0, atk: false, score: false },
+      remoteInput: { mx: 0, my: 0, atk: false, score: false, aim: null },
       sendTimer: 0,
       snapTimer: 0,
       pingTimer: 0,
@@ -4146,9 +4176,20 @@
           }
         };
       },
+      initSlots() {
+        this.slots = Array.from({ length: 6 }, (_, i) => ({
+          idx: i,
+          team: i < 3 ? "blue" : "red",
+          type: "cpu",
+          peerId: null,
+          name: "CPU",
+          heroId: null,
+          locked: false,
+          rematch: false,
+        }));
+      },
       normalizeCode(raw) {
         if (!raw) return "";
-        // Convert Japanese full-width alphanumeric characters to half-width ASCII
         const half = String(raw).replace(/[！-～]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0));
         return half.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
       },
@@ -4162,30 +4203,123 @@
         b.textContent = label;
         b.classList.toggle("show", !!show);
       },
+      broadcast(payload) {
+        if (this.role !== "host") return;
+        for (const c of this.guestConns.values()) {
+          if (c && c.open) {
+            try { c.send(payload); } catch (_) {}
+          }
+        }
+      },
+      hasOpenGuests() {
+        for (const c of this.guestConns.values()) {
+          if (c && c.open) return true;
+        }
+        return false;
+      },
+      humanCount() {
+        return this.slots.filter((s) => s.type !== "cpu").length;
+      },
+      setCpuDiff(diff) {
+        if (this.role !== "host") return;
+        if (!DIFF_MULT[diff]) return;
+        this.cpuDiff = diff;
+        difficulty = diff;
+        this.broadcastLobby();
+      },
+      swapSlotTeam(slotIdx) {
+        if (this.role !== "host") return;
+        const srcSlot = this.slots[slotIdx];
+        if (!srcSlot || srcSlot.type === "cpu") return;
+        const targetRange = srcSlot.team === "blue" ? [3, 4, 5] : [0, 1, 2];
+        let dstIdx = targetRange.find((i) => this.slots[i].type === "cpu");
+        if (dstIdx === undefined) dstIdx = targetRange[2];
+        const dstSlot = this.slots[dstIdx];
+        const tmp = { type: srcSlot.type, peerId: srcSlot.peerId, name: srcSlot.name, heroId: srcSlot.heroId, locked: srcSlot.locked, rematch: srcSlot.rematch };
+        Object.assign(srcSlot, { type: dstSlot.type, peerId: dstSlot.peerId, name: dstSlot.name, heroId: dstSlot.heroId, locked: dstSlot.locked, rematch: dstSlot.rematch });
+        Object.assign(dstSlot, tmp);
+        this.broadcastLobby();
+      },
+      broadcastLobby() {
+        this.renderLobbyUI();
+        if (this.role === "host") {
+          const pubSlots = this.slots.map((s) => ({
+            idx: s.idx, team: s.team, type: s.type, peerId: s.peerId, name: s.name,
+          }));
+          this.broadcast({ t: "lobby", slots: pubSlots, cpuDiff: this.cpuDiff, code: this.roomCode });
+        }
+      },
+      renderLobbyUI() {
+        const panel = document.getElementById("net-lobby-panel");
+        const blueEl = document.getElementById("net-team-blue");
+        const redEl = document.getElementById("net-team-red");
+        const oppEl = document.getElementById("net-opp-hero");
+        if (!panel || !blueEl || !redEl) return;
+        if (!this.role || this.slots.length !== 6) {
+          panel.classList.add("hidden");
+          return;
+        }
+        panel.classList.remove("hidden");
+        const humans = this.humanCount();
+        if (oppEl) oppEl.textContent = `参加プレイヤー: ${humans} / 6人（CPU ${6 - humans}体）`;
+
+        document.querySelectorAll(".net-diff-btn").forEach((btn) => {
+          const d = btn.getAttribute("data-diff");
+          const active = d === this.cpuDiff;
+          btn.style.borderColor = active ? "#fde047" : "rgba(148,163,184,0.35)";
+          btn.style.background = active ? "rgba(250,204,21,0.22)" : "rgba(15,23,42,0.6)";
+          btn.style.color = active ? "#fef08a" : "#cbd5e1";
+          btn.disabled = this.role !== "host";
+          btn.style.opacity = this.role === "host" ? "1" : (active ? "1" : "0.45");
+        });
+
+        const makeRow = (s) => {
+          const isMe = (this.role === "host" && s.type === "host") || (this.role === "guest" && this.peer && s.peerId === this.peer.id);
+          const tag = s.type === "host" ? "👑" : (s.type === "guest" ? "🎮" : "🤖");
+          const label = s.type === "cpu" ? "CPU" : `${s.name}${isMe ? " (あなた)" : ""}`;
+          const swapBtn = (this.role === "host" && s.type !== "cpu")
+            ? `<button class="icon-btn" style="padding:2px 7px; font-size:10px; border-color:#fde047; color:#fef08a;" onclick="net.swapSlotTeam(${s.idx})">⇄移動</button>`
+            : "";
+          return `<div style="display:flex; align-items:center; justify-content:space-between; gap:6px; padding:5px 8px; border-radius:8px; background:${isMe ? "rgba(250,204,21,0.16)" : "rgba(15,23,42,0.6)"}; border:1px solid ${isMe ? "rgba(250,204,21,0.55)" : "rgba(148,163,184,0.2)"}; font-size:12px;">
+            <span style="font-weight:${s.type === "cpu" ? "600" : "800"}; color:${s.type === "cpu" ? "#94a3b8" : "#f8fafc"};">${tag} ${label}</span>
+            ${swapBtn}
+          </div>`;
+        };
+        blueEl.innerHTML = this.slots.slice(0, 3).map(makeRow).join("");
+        redEl.innerHTML = this.slots.slice(3, 6).map(makeRow).join("");
+      },
       cleanup() {
         if (this.connectTimer) { clearTimeout(this.connectTimer); this.connectTimer = null; }
         try { if (this.conn) this.conn.close(); } catch (_) {}
+        for (const c of this.guestConns.values()) { try { c.close(); } catch (_) {} }
+        this.guestConns.clear();
+        this.guestInputs.clear();
+        this.guestPendingDrafts = {};
+        this.guestRerolls = {};
         try { if (this.peer) this.peer.destroy(); } catch (_) {}
         this.conn = null;
         this.peer = null;
         this.role = null;
         this.active = false;
+        this.slots = [];
         this.myRematch = false;
         this.oppRematch = false;
         this.stopPickTimer();
         this.inPickPhase = false;
         this.myLocked = false;
         this.oppLocked = false;
-        this.remoteInput = { mx: 0, my: 0, atk: false, score: false };
+        this.remoteInput = { mx: 0, my: 0, atk: false, score: false, aim: null };
         this.setBadge(false);
         const startBtn = document.getElementById("net-start-btn");
         const copyBtn = document.getElementById("net-copy-btn");
         if (startBtn) startBtn.classList.add("hidden");
         if (copyBtn) copyBtn.classList.add("hidden");
         const oppEl = document.getElementById("net-opp-hero");
-        if (oppEl) oppEl.textContent = "相手未接続";
+        if (oppEl) oppEl.textContent = "参加者: 待機中";
         const codeEl = document.getElementById("room-code-text");
         if (codeEl) codeEl.textContent = "------";
+        const panel = document.getElementById("net-lobby-panel");
+        if (panel) panel.classList.add("hidden");
       },
       genCode() {
         const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -4219,19 +4353,37 @@
         if (!(await this.ensurePeerJS())) return;
         this.cleanup();
         this.role = "host";
+        this.cpuDiff = difficulty || "normal";
+        this.initSlots();
+        this.slots[0] = { idx: 0, team: "blue", type: "host", peerId: "HOST", name: "ホスト", heroId: selectedHeroId, locked: false, rematch: false };
         this.roomCode = this.genCode();
         document.getElementById("room-code-text").textContent = this.roomCode;
         document.getElementById("net-copy-btn").classList.remove("hidden");
+        const sb = document.getElementById("net-start-btn");
+        if (sb) { sb.classList.remove("hidden"); sb.disabled = false; }
+        this.renderLobbyUI();
         this.setStatus(`ルーム ${this.roomCode} を作成中...`);
         this.peer = new Peer(this.prefix + this.roomCode, this.peerConfig());
         this.peer.on("open", () => {
-          this.setStatus(`待機中：友達にコード「${this.roomCode}」を送ってください！（この画面を閉じずに待機）`);
+          this.setStatus(`待機中：最大6人まで参加OK！コード「${this.roomCode}」を友達に送って「バトル開始！」を押してください。`);
         });
         this.peer.on("connection", (conn) => {
-          if (this.conn && this.conn.open) { conn.close(); return; }
-          this.conn = conn;
-          this.setStatus("相手からの接続を受信中...");
-          this.bindHostConn(conn);
+          const blueHumans = this.slots.slice(0, 3).filter((s) => s.type !== "cpu").length;
+          const redHumans = this.slots.slice(3, 6).filter((s) => s.type !== "cpu").length;
+          const order = redHumans <= blueHumans ? [3, 4, 5, 0, 1, 2] : [0, 1, 2, 3, 4, 5];
+          const emptyIdx = order.find((i) => this.slots[i].type === "cpu");
+          if (emptyIdx === undefined) {
+            conn.on("open", () => { conn.send({ t: "room_full" }); setTimeout(() => conn.close(), 200); });
+            return;
+          }
+          const pid = conn.peer;
+          this.guestConns.set(pid, conn);
+          this.guestInputs.set(pid, { mx: 0, my: 0, atk: false, score: false, aim: null });
+          this.guestPendingDrafts[pid] = 0;
+          this.guestRerolls[pid] = 2;
+          const guestNum = this.guestConns.size;
+          this.slots[emptyIdx] = { idx: emptyIdx, team: emptyIdx < 3 ? "blue" : "red", type: "guest", peerId: pid, name: `プレイヤー${guestNum + 1}`, heroId: "volton", locked: false, rematch: false };
+          this.bindHostConn(conn, pid);
         });
         this.peer.on("disconnected", () => {
           this.setStatus("シグナリングサーバーから切断されました。再接続中...");
@@ -4263,7 +4415,7 @@
         this.peer = new Peer(this.peerConfig());
         this.connectTimer = setTimeout(() => {
           if (!this.conn || !this.conn.open) {
-            this.setStatus(`ルーム ${code} に接続できませんでした。ホストが「待機中」か、コードが合っているか確認してください（同じWi-Fiまたは別回線で再試行）。`);
+            this.setStatus(`ルーム ${code} に接続できませんでした。ホストが「待機中」か、コードが合っているか確認してください。`);
           }
         }, 9000);
         this.peer.on("open", () => {
@@ -4276,73 +4428,66 @@
           if (this.connectTimer) { clearTimeout(this.connectTimer); this.connectTimer = null; }
           const t = err && err.type ? err.type : "";
           if (t === "peer-unavailable") {
-            this.setStatus(`部屋「${code}」が見つかりません。コードの打ち間違いや、ホストが画面を閉じていないか確認してください。`);
-          } else if (t === "network" || t === "server-error") {
-            this.setStatus("通信サーバーに接続できません。電波状況を確認して再試行してください。");
+            this.setStatus(`部屋「${code}」が見つかりません。コードやホストの状態を確認してください。`);
           } else {
             this.setStatus(`接続エラー(${t}): ${err.message || "コードを確認してください"}`);
           }
         });
       },
-      bindHostConn(conn) {
+      bindHostConn(conn, pid) {
         conn.on("error", (err) => {
           this.setStatus(`データ接続エラー: ${err.message || err}`);
         });
         conn.on("open", () => {
-          this.setStatus("相手が接続しました！「バトル開始！」を押してください。");
-          conn.send({ t: "hello", heroId: selectedHeroId });
-          const sb = document.getElementById("net-start-btn");
-          if (sb) { sb.classList.remove("hidden"); sb.disabled = false; }
+          this.setStatus(`プレイヤーが参加しました！（現在 ${this.humanCount()}/6人）チーム変更やCPU強さ調整後に「バトル開始！」を押してください。`);
+          this.broadcastLobby();
         });
         conn.on("data", (msg) => {
           if (!msg || !msg.t) return;
+          const slot = this.slots.find((s) => s.peerId === pid);
+          const gh = slot ? state.heroes[slot.idx] : null;
           if (msg.t === "hello") {
-            const oppEl = document.getElementById("net-opp-hero");
-            if (oppEl) oppEl.textContent = "相手: 接続済み（キャラ非公開）";
+            if (slot && HEROES[msg.heroId]) slot.heroId = msg.heroId;
+            this.broadcastLobby();
           } else if (msg.t === "pick_lock") {
-            this.oppHeroId = HEROES[msg.heroId] ? msg.heroId : "volton";
-            this.oppLocked = true;
-            this.updatePickOppStatus();
-            if (this.myLocked && this.oppLocked) {
-              this.stopPickTimer();
-              this.launchOnlineMatchFromPick();
+            if (slot) {
+              slot.heroId = HEROES[msg.heroId] ? msg.heroId : "volton";
+              slot.locked = true;
             }
-          } else if (msg.t === "draft_pick" && this.active && state.heroes[3]) {
-            const gh = state.heroes[3];
+            this.checkAllLocked();
+          } else if (msg.t === "draft_pick" && this.active && gh) {
             applySkill(gh, msg.skillId);
-            state.guestPendingDrafts = Math.max(0, state.guestPendingDrafts - 1);
-            if (state.guestPendingDrafts > 0) {
-              this.sendGuestDraft(gh);
-            } else {
-              gh.awaitingDraft = false;
-            }
+            this.guestPendingDrafts[pid] = Math.max(0, (this.guestPendingDrafts[pid] || 1) - 1);
+            if (this.guestPendingDrafts[pid] > 0) this.sendGuestDraft(gh);
+            else gh.awaitingDraft = false;
             this.sendSnapshot();
-          } else if (msg.t === "draft_reroll" && this.active && state.heroes[3]) {
-            if (state.guestRerollsLeft > 0) {
-              state.guestRerollsLeft--;
-              this.sendGuestDraft(state.heroes[3]);
+          } else if (msg.t === "draft_reroll" && this.active && gh) {
+            if ((this.guestRerolls[pid] || 0) > 0) {
+              this.guestRerolls[pid]--;
+              this.sendGuestDraft(gh);
             }
           } else if (msg.t === "ping") {
-            if (this.conn && this.conn.open) this.conn.send({ t: "pong", ts: msg.ts });
+            if (conn && conn.open) conn.send({ t: "pong", ts: msg.ts });
           } else if (msg.t === "inp") {
-            this.remoteInput.mx = Number(msg.mx) || 0;
-            this.remoteInput.my = Number(msg.my) || 0;
-            this.remoteInput.atk = !!msg.atk;
-            this.remoteInput.score = !!msg.score;
-            this.remoteInput.aim = (msg.aim !== undefined && msg.aim !== null) ? Number(msg.aim) : null;
-          } else if (msg.t === "rematch") {
-            this.oppRematch = true;
-            this.updateRematchUI();
-            if (this.myRematch) {
-              setTimeout(() => this.sendStart(), 180);
+            const ri = this.guestInputs.get(pid);
+            if (ri) {
+              ri.mx = Number(msg.mx) || 0;
+              ri.my = Number(msg.my) || 0;
+              ri.atk = !!msg.atk;
+              ri.score = !!msg.score;
+              ri.aim = (msg.aim !== undefined && msg.aim !== null) ? Number(msg.aim) : null;
             }
-          } else if (msg.t === "act" && this.active && state.heroes[3]) {
-            const gh = state.heroes[3];
+          } else if (msg.t === "rematch") {
+            if (slot) slot.rematch = true;
+            this.oppRematch = this.slots.filter((s) => s.type === "guest").every((s) => s.rematch);
+            this.updateRematchUI();
+            if (this.myRematch && this.oppRematch) setTimeout(() => this.sendStart(), 180);
+          } else if (msg.t === "act" && this.active && gh) {
             if (gh.dead || gh.stunTimer > 0) return;
             gh.manualAimAngle = (msg.angle !== undefined && msg.angle !== null) ? msg.angle : null;
             if (msg.kind === "skill") {
-              const slot = gh.activeSkills[msg.slot];
-              if (slot && slot.cd <= 0) executeSkill(gh, slot);
+              const skSlot = gh.activeSkills[msg.slot];
+              if (skSlot && skSlot.cd <= 0) executeSkill(gh, skSlot);
             } else if (msg.kind === "ult") {
               castHeroUlt(gh);
             }
@@ -4350,11 +4495,18 @@
           }
         });
         conn.on("close", () => {
-          if (this.active) showBanner("⚠️ 相手の接続が切れました（CPU操作に切り替わりました）", 3.5);
-          this.active = false;
-          this.role = null;
-          this.setBadge(false);
-          if (state.heroes[3]) state.heroes[3].isRemoteGuest = false;
+          this.guestConns.delete(pid);
+          this.guestInputs.delete(pid);
+          const slot = this.slots.find((s) => s.peerId === pid);
+          if (slot) {
+            if (this.active && state.heroes[slot.idx]) {
+              state.heroes[slot.idx].isRemoteGuest = false;
+              state.heroes[slot.idx].peerId = null;
+              showBanner(`⚠️ ${slot.name}が切断しました（CPU操作に切替）`, 3.0);
+            }
+            Object.assign(slot, { type: "cpu", peerId: null, name: "CPU", heroId: null, locked: false, rematch: false });
+          }
+          this.broadcastLobby();
         });
       },
       bindGuestConn(conn) {
@@ -4364,24 +4516,32 @@
         });
         conn.on("open", () => {
           if (this.connectTimer) { clearTimeout(this.connectTimer); this.connectTimer = null; }
-          this.setStatus("接続成功！ホストの試合開始を待っています...");
+          this.setStatus("接続成功！ホストのチーム調整・試合開始を待っています...");
           conn.send({ t: "hello", heroId: selectedHeroId });
         });
         conn.on("data", (msg) => {
           if (!msg || !msg.t) return;
-          if (msg.t === "hello") {
-            const oppEl = document.getElementById("net-opp-hero");
-            if (oppEl) oppEl.textContent = "ホスト: 接続済み（キャラ非公開）";
+          if (msg.t === "room_full") {
+            this.setStatus("この部屋は満員（6/6人）です。");
+            this.cleanup();
+          } else if (msg.t === "lobby") {
+            this.slots = msg.slots || [];
+            this.cpuDiff = msg.cpuDiff || "normal";
+            this.renderLobbyUI();
           } else if (msg.t === "pick_phase") {
             this.enterPickPhase();
-          } else if (msg.t === "pick_locked_notice") {
-            this.oppLocked = true;
-            this.updatePickOppStatus();
+          } else if (msg.t === "pick_status") {
+            const el = document.getElementById("online-pick-opp-status");
+            if (el) {
+              el.textContent = `決定済み: ${msg.locked} / ${msg.total}人（キャラ非公開）`;
+              el.style.color = msg.locked >= msg.total ? "#86efac" : "#cbd5e1";
+            }
           } else if (msg.t === "banner") {
             showBanner(msg.msg, msg.dur || 3.2);
           } else if (msg.t === "pong") {
             this.pingMs = Math.max(1, Math.round(performance.now() - msg.ts));
-            this.setBadge(true, `🌐 PvP (赤) · ${this.pingMs}ms`);
+            const teamLbl = (state.player && state.player.team === "blue") ? "青" : "赤";
+            this.setBadge(true, `🌐 3v3 (${teamLbl}) · ${this.pingMs}ms`);
           } else if (msg.t === "fx") {
             if (msg.kind === "levelUp") sfx.levelUp();
             else if (msg.kind === "ko") sfx.ko(msg.streak || 1);
@@ -4395,7 +4555,9 @@
             this.myRematch = false;
             this.oppRematch = false;
             this.active = true;
-            this.setBadge(true, "🌐 PvP (赤)");
+            this.mySlotIdx = msg.mySlot !== undefined ? msg.mySlot : 3;
+            const teamLbl = msg.myTeam === "blue" ? "青" : "赤";
+            this.setBadge(true, `🌐 3v3 (${teamLbl})`);
             const om = document.getElementById("online-modal");
             if (om) om.classList.add("hidden");
             if (ui.splashScreen) ui.splashScreen.classList.add("hidden");
@@ -4419,44 +4581,51 @@
           this.setBadge(false);
         });
       },
-      updateRematchUI() {
-        if (!this.active || !this.conn || !this.conn.open) return;
-        if (this.myRematch && this.oppRematch) {
-          ui.retryBtn.textContent = "🚀 再戦スタート！";
-        } else if (this.myRematch) {
-          ui.retryBtn.textContent = "⏳ 相手の再戦待ち...";
-        } else if (this.oppRematch) {
-          ui.retryBtn.textContent = "🔥 相手が再戦希望！タップで開始";
-        } else {
-          ui.retryBtn.textContent = "🔄 続けて再戦！";
+      checkAllLocked() {
+        if (this.role !== "host") return;
+        const humans = this.slots.filter((s) => s.type !== "cpu");
+        const lockedCnt = humans.filter((s) => s.locked).length;
+        const el = document.getElementById("online-pick-opp-status");
+        if (el) {
+          el.textContent = `決定済み: ${lockedCnt} / ${humans.length}人（キャラ非公開）`;
+          el.style.color = lockedCnt >= humans.length ? "#86efac" : "#cbd5e1";
+        }
+        this.broadcast({ t: "pick_status", locked: lockedCnt, total: humans.length });
+        if (lockedCnt >= humans.length) {
+          this.stopPickTimer();
+          this.launchOnlineMatchFromPick();
         }
       },
+      updateRematchUI() {
+        if (!this.active) return;
+        if (this.myRematch && this.oppRematch) ui.retryBtn.textContent = "🚀 再戦スタート！";
+        else if (this.myRematch) ui.retryBtn.textContent = "⏳ 他プレイヤーの再戦待ち...";
+        else if (this.oppRematch) ui.retryBtn.textContent = "🔥 再戦希望あり！タップで開始";
+        else ui.retryBtn.textContent = "🔄 続けて再戦！";
+      },
       requestRematch() {
-        if (!this.active || !this.conn || !this.conn.open) {
+        if (!this.active) {
           ui.retryBtn.textContent = "もう一度バトル！";
           startMatch("match");
           return;
         }
         this.myRematch = true;
-        try {
+        if (this.role === "guest" && this.conn && this.conn.open) {
           this.conn.send({ t: "rematch" });
-        } catch (e) {
-          showBanner("⚠️ 相手との通信が切れています", 2.5);
-          return;
+        } else if (this.role === "host") {
+          this.broadcast({ t: "rematch" });
+          const guests = this.slots.filter((s) => s.type === "guest");
+          if (guests.length === 0 || guests.every((s) => s.rematch)) {
+            setTimeout(() => this.sendStart(), 180);
+          }
         }
         this.updateRematchUI();
-        if (this.role === "host" && this.oppRematch) {
-          setTimeout(() => this.sendStart(), 180);
-        }
       },
       stopPickTimer() {
         if (this.pickInterval) { clearInterval(this.pickInterval); this.pickInterval = null; }
       },
       updatePickOppStatus() {
-        const el = document.getElementById("online-pick-opp-status");
-        if (!el) return;
-        el.textContent = this.oppLocked ? "相手: 🔒 選択完了！（キャラ非公開）" : "相手: 選択中...";
-        el.style.color = this.oppLocked ? "#86efac" : "#cbd5e1";
+        if (this.role === "host") this.checkAllLocked();
       },
       renderOnlinePickGrid() {
         const grid = document.getElementById("online-pick-grid");
@@ -4484,6 +4653,7 @@
         this.inPickPhase = true;
         this.myLocked = false;
         this.oppLocked = false;
+        this.slots.forEach((s) => { s.locked = false; s.rematch = false; });
         this.pickTimer = 15;
         const om = document.getElementById("online-modal");
         if (om) om.classList.add("hidden");
@@ -4497,8 +4667,8 @@
         if (lockBtn) { lockBtn.disabled = false; lockBtn.textContent = "🔒 このキャラで決定！"; }
         const tEl = document.getElementById("pick-timer");
         if (tEl) tEl.textContent = String(this.pickTimer);
-        this.updatePickOppStatus();
         this.renderOnlinePickGrid();
+        if (this.role === "host") this.checkAllLocked();
         this.pickInterval = setInterval(() => {
           this.pickTimer--;
           const el = document.getElementById("pick-timer");
@@ -4506,8 +4676,8 @@
           if (this.pickTimer <= 0) {
             this.stopPickTimer();
             if (!this.myLocked) this.lockPick();
-            if (this.role === "host" && !this.oppLocked) {
-              this.oppLocked = true;
+            if (this.role === "host") {
+              this.slots.forEach((s) => { if (s.type !== "cpu") s.locked = true; });
               this.launchOnlineMatchFromPick();
             }
           }
@@ -4517,68 +4687,69 @@
         if (this.myLocked) return;
         this.myLocked = true;
         const lockBtn = document.getElementById("online-lock-btn");
-        if (lockBtn) { lockBtn.disabled = true; lockBtn.textContent = "✅ 決定済み（相手待ち）"; }
+        if (lockBtn) { lockBtn.disabled = true; lockBtn.textContent = "✅ 決定済み（他プレイヤー待ち）"; }
         if (this.role === "guest" && this.conn && this.conn.open) {
           this.conn.send({ t: "pick_lock", heroId: selectedHeroId });
         } else if (this.role === "host") {
-          if (this.conn && this.conn.open) this.conn.send({ t: "pick_locked_notice" });
-          if (this.oppLocked) {
-            this.stopPickTimer();
-            this.launchOnlineMatchFromPick();
-          }
+          const hs = this.slots.find((s) => s.type === "host");
+          if (hs) { hs.heroId = selectedHeroId; hs.locked = true; }
+          this.checkAllLocked();
         }
       },
       launchOnlineMatchFromPick() {
-        if (this.role !== "host" || !this.conn || !this.conn.open) return;
+        if (this.role !== "host") return;
         this.inPickPhase = false;
         const pm = document.getElementById("online-pick-modal");
         if (pm) pm.classList.add("hidden");
         this.myRematch = false;
         this.oppRematch = false;
         this.active = true;
-        this.setBadge(true, "🌐 PvP (青)");
+        const hostSlot = this.slots.find((s) => s.type === "host") || this.slots[0];
+        this.mySlotIdx = hostSlot.idx;
+        const teamLbl = hostSlot.team === "blue" ? "青" : "赤";
+        this.setBadge(true, `🌐 3v3 (${teamLbl})`);
+        difficulty = this.cpuDiff || "normal";
         startMatch("online_host");
         const roster = state.heroes.map((h) => ({ heroId: h.heroId, team: h.team }));
-        this.conn.send({ t: "start", roster });
+        for (const s of this.slots) {
+          if (s.type === "guest" && s.peerId) {
+            const c = this.guestConns.get(s.peerId);
+            if (c && c.open) c.send({ t: "start", roster, mySlot: s.idx, myTeam: s.team, cpuDiff: this.cpuDiff });
+          }
+        }
       },
       sendGuestDraft(gh) {
-        if (!this.active || this.role !== "host" || !this.conn || !this.conn.open) return;
+        if (!this.active || this.role !== "host" || !gh || !gh.peerId) return;
+        const c = this.guestConns.get(gh.peerId);
+        if (!c || !c.open) return;
         const opts = buildDraftOptions(gh);
         if (opts.length === 0) {
-          state.guestPendingDrafts = 0;
+          this.guestPendingDrafts[gh.peerId] = 0;
           gh.awaitingDraft = false;
           return;
         }
-        this.conn.send({
+        c.send({
           t: "draft",
           lv: gh.lv,
           optionIds: opts.map((s) => s.id),
-          rerolls: state.guestRerollsLeft,
+          rerolls: this.guestRerolls[gh.peerId] || 0,
         });
       },
       sendBanner(msg, dur = 3.2) {
-        if (this.active && this.role === "host" && this.conn && this.conn.open) {
-          this.conn.send({ t: "banner", msg, dur });
-        }
+        if (this.active && this.role === "host") this.broadcast({ t: "banner", msg, dur });
       },
       sendFx(kind, extra = {}) {
-        if (this.active && this.role === "host" && this.conn && this.conn.open) {
-          this.conn.send({ t: "fx", kind, ...extra });
-        }
+        if (this.active && this.role === "host") this.broadcast({ t: "fx", kind, ...extra });
       },
       sendStart() {
         if (this.role !== "host") {
           this.setStatus("ホスト側でのみ試合を開始できます。");
           return;
         }
-        if (!this.conn || !this.conn.open) {
-          this.setStatus("まだ相手とのデータ接続が準備中です。2〜3秒待ってからもう一度押してください。");
-          return;
-        }
         try {
           this.myRematch = false;
           this.oppRematch = false;
-          this.conn.send({ t: "pick_phase" });
+          this.broadcast({ t: "pick_phase" });
           this.enterPickPhase();
         } catch (err) {
           this.setStatus(`試合開始エラー: ${err.message || err}`);
@@ -4586,7 +4757,7 @@
         }
       },
       sendSnapshot() {
-        if (!this.active || this.role !== "host" || !this.conn || !this.conn.open) return;
+        if (!this.active || this.role !== "host" || !this.hasOpenGuests()) return;
         const hData = state.heroes.map((h) => [
           Math.round(h.x), Math.round(h.y), Number(h.angle.toFixed(2)),
           Math.round(h.hp), Math.round(h.maxHp), Math.round(h.shield),
@@ -4607,30 +4778,36 @@
         ]);
         const oData = state.orbs.slice(0, 80).map((o) => [Math.round(o.x), Math.round(o.y), o.val]);
         const bData = state.berries.map((b) => (b.active ? 1 : 0));
-        this.conn.send({
+        const shared = {
           t: "snap",
           tl: Number(state.timeLeft.toFixed(1)),
           el: Number(state.elapsed.toFixed(1)),
           bs: state.scores.blue,
           rs: state.scores.red,
-          h: hData,
-          w: wData,
-          g: gData,
-          p: pData,
-          o: oData,
-          b: bData,
+          h: hData, w: wData, g: gData, p: pData, o: oData, b: bData,
           z: state.zones.slice(0, 18).map((z) => [Math.round(z.x), Math.round(z.y), z.r, z.color]),
           sl: state.slashes.slice(0, 12).map((s) => [Math.round(s.x), Math.round(s.y), Number((s.angle || 0).toFixed(2)), s.r || 48, s.color || "#fde047", Number((s.life || 0.1).toFixed(2)), Number((s.maxLife || 0.2).toFixed(2))]),
           sw: state.shockwaves.slice(0, 8).map((w) => [Math.round(w.x), Math.round(w.y), Math.round(w.r), w.width || 10, w.color || "#fde047", Number((w.life || 0.2).toFixed(2)), Number((w.maxLife || 0.5).toFixed(2))]),
           lt: state.lightnings.slice(0, 8).map((l) => [Math.round(l.x1), Math.round(l.y1), Math.round(l.x2), Math.round(l.y2), Number((l.life || 0.1).toFixed(2)), l.color || "#fde047"]),
           cd: Number(state.countdown.toFixed(2)),
           sp: state.spurtAlerted ? 1 : 0,
-          gpd: state.guestPendingDrafts,
-          grr: state.guestRerollsLeft,
-          gsc: state.heroes[3] ? state.heroes[3].synCounts : {},
-          gcb: state.heroes[3] ? state.heroes[3].combos : [],
-          gps: state.heroes[3] ? state.heroes[3].passives : {},
-        });
+        };
+        for (const s of this.slots) {
+          if (s.type !== "guest" || !s.peerId) continue;
+          const c = this.guestConns.get(s.peerId);
+          if (!c || !c.open) continue;
+          const gh = state.heroes[s.idx];
+          try {
+            c.send({
+              ...shared,
+              gpd: this.guestPendingDrafts[s.peerId] || 0,
+              grr: this.guestRerolls[s.peerId] || 0,
+              gsc: gh ? gh.synCounts : {},
+              gcb: gh ? gh.combos : [],
+              gps: gh ? gh.passives : {},
+            });
+          } catch (_) {}
+        }
       },
       applySnapshot(snap) {
         state.timeLeft = snap.tl;
@@ -4662,10 +4839,7 @@
         if (Array.isArray(snap.w)) {
           snap.w.forEach((arr) => {
             let w = state.wilds.find((x) => x.id === arr[0]);
-            if (!w) {
-              w = createWild(arr[2], arr[3], arr[1], arr[0]);
-              state.wilds.push(w);
-            }
+            if (!w) { w = createWild(arr[2], arr[3], arr[1], arr[0]); state.wilds.push(w); }
             w.x = arr[2]; w.y = arr[3]; w.hp = arr[4]; w.maxHp = arr[5]; w.dead = arr[6] === 1;
           });
         }
@@ -4673,9 +4847,7 @@
           snap.g.forEach((arr, i) => {
             const g = state.goals[i];
             if (!g) return;
-            g.destroyed = arr[0] === 1;
-            g.hp = arr[1];
-            g.vuln = arr[2] ? 1 : 0;
+            g.destroyed = arr[0] === 1; g.hp = arr[1]; g.vuln = arr[2] ? 1 : 0;
           });
         }
         if (Array.isArray(snap.p)) {
@@ -4772,8 +4944,9 @@
       state.shockwaves = [];
       state.wilds = WILD_SPAWNS.map((sp, i) => createWild(sp.x, sp.y, sp.kind, i));
       state.berries = BERRY_SPOTS.map((b) => ({ ...b, active: true, timer: 0 }));
-      state.heroes = msg.roster.map((r, i) => createHero(r.heroId, r.team, i === 3, i % 3));
-      state.player = state.heroes[3];
+      const mySlot = msg.mySlot !== undefined ? msg.mySlot : 3;
+      state.heroes = msg.roster.map((r, i) => createHero(r.heroId, r.team, i === mySlot, i % 3));
+      state.player = state.heroes[mySlot];
       state.cam.x = state.player.x;
       state.cam.y = state.player.y;
       ui.titleModal.classList.add("hidden");
@@ -4783,7 +4956,7 @@
       if (trainBar) trainBar.classList.add("hidden");
       updateSynergyBar();
       updateHud();
-      showBanner("🌐 オンライン対戦スタート！ あなたは赤チームです！", 3.2);
+      showBanner(`🌐 オンライン3v3スタート！ あなたは${msg.myTeam === "blue" ? "青" : "赤"}チームです！`, 3.2);
       lastTime = performance.now();
       rafId = requestAnimationFrame(loop);
     }
@@ -4837,33 +5010,51 @@
       state.wilds = WILD_SPAWNS.map((sp, i) => createWild(sp.x, sp.y, sp.kind, i));
       state.berries = BERRY_SPOTS.map((b) => ({ ...b, active: true, timer: 0 }));
 
-      // Teams: 3v3 picked randomly from full 8-hero roster
+      // Teams: 3v3 from online lobby slots OR solo random roster
       const allIds = Object.keys(HEROES);
       const shuffle = (arr) => [...arr].sort(() => Math.random() - 0.5);
-      const oppId = state.mode === "online_host" ? (net.oppHeroId || "volton") : null;
-      const pool = shuffle(allIds.filter((id) => id !== selectedHeroId && id !== oppId));
-      const allies = [selectedHeroId, pool[0], pool[1]];
-      const enemies = oppId ? [oppId, pool[2], pool[3]] : pool.slice(2, 5);
-      state.heroes = [
-        createHero(allies[0], "blue", true, 1),
-        createHero(allies[1], "blue", false, 0),
-        createHero(allies[2], "blue", false, 2),
-        createHero(enemies[0], "red", false, 0),
-        createHero(enemies[1], "red", false, 1),
-        createHero(enemies[2], "red", false, 2),
-      ];
-      if (state.mode === "online_host") {
-        state.heroes[3].isRemoteGuest = true;
+      const dm = DIFF_MULT[state.mode === "online_host" ? (net.cpuDiff || difficulty) : difficulty] || DIFF_MULT.normal;
+      if (state.mode === "online_host" && net.slots && net.slots.length === 6) {
+        const usedIds = new Set(net.slots.filter((s) => s.type !== "cpu" && s.heroId).map((s) => s.heroId));
+        const cpuPool = shuffle(allIds.filter((id) => !usedIds.has(id)));
+        let cpuCursor = 0;
+        state.heroes = net.slots.map((s, i) => {
+          const hid = s.type === "cpu" ? (cpuPool[cpuCursor++] || allIds[i % allIds.length]) : (HEROES[s.heroId] ? s.heroId : selectedHeroId);
+          const h = createHero(hid, s.team, s.type === "host", i % 3);
+          if (s.type === "guest") {
+            h.isRemoteGuest = true;
+            h.peerId = s.peerId;
+            net.guestPendingDrafts[s.peerId] = 0;
+            net.guestRerolls[s.peerId] = 2;
+          } else if (s.type === "cpu") {
+            h.maxHp = Math.round(h.maxHp * dm.hp);
+            h.hp = h.maxHp;
+            h.atk = Math.round(h.atk * dm.atk);
+            h.spd = Math.round(h.spd * dm.spd);
+          }
+          return h;
+        });
+        state.player = state.heroes.find((h) => h.isPlayer) || state.heroes[0];
+      } else {
+        const pool = shuffle(allIds.filter((id) => id !== selectedHeroId));
+        const allies = [selectedHeroId, pool[0], pool[1]];
+        const enemies = pool.slice(2, 5);
+        state.heroes = [
+          createHero(allies[0], "blue", true, 1),
+          createHero(allies[1], "blue", false, 0),
+          createHero(allies[2], "blue", false, 2),
+          createHero(enemies[0], "red", false, 0),
+          createHero(enemies[1], "red", false, 1),
+          createHero(enemies[2], "red", false, 2),
+        ];
+        state.heroes.filter((h) => h.team === "red").forEach((eh) => {
+          eh.maxHp = Math.round(eh.maxHp * dm.hp);
+          eh.hp = eh.maxHp;
+          eh.atk = Math.round(eh.atk * dm.atk);
+          eh.spd = Math.round(eh.spd * dm.spd);
+        });
+        state.player = state.heroes[0];
       }
-      const dm = DIFF_MULT[difficulty] || DIFF_MULT.normal;
-      const ehIsHuman = (h) => !!h.isRemoteGuest;
-      if (state.mode !== "online_host") state.heroes.filter((h) => h.team === "red" && !ehIsHuman(h)).forEach((eh) => {
-        eh.maxHp = Math.round(eh.maxHp * dm.hp);
-        eh.hp = eh.maxHp;
-        eh.atk = Math.round(eh.atk * dm.atk);
-        eh.spd = Math.round(eh.spd * dm.spd);
-      });
-      state.player = state.heroes[0];
       const trainBar = document.getElementById("train-bar");
       if (state.mode === "training") {
         // Solo player + 2 respawnable enemy dummy targets near center-left
@@ -4958,7 +5149,7 @@
           sfx.levelUp();
           state.pendingDrafts++;
         } else if (h.isRemoteGuest && net.active && net.role === "host") {
-          state.guestPendingDrafts++;
+          if (h.peerId) net.guestPendingDrafts[h.peerId] = (net.guestPendingDrafts[h.peerId] || 0) + 1;
           net.sendFx("levelUp");
         } else {
           aiPickSkill(h);
@@ -5396,10 +5587,10 @@
           }
         }, 420);
       }
-      if (victim.isRemoteGuest && net.active && net.role === "host" && state.guestPendingDrafts > 0) {
+      if (victim.isRemoteGuest && net.active && net.role === "host" && victim.peerId && (net.guestPendingDrafts[victim.peerId] || 0) > 0) {
         victim.awaitingDraft = true;
         setTimeout(() => {
-          if (state.phase === "playing" && state.guestPendingDrafts > 0) {
+          if (state.phase === "playing" && (net.guestPendingDrafts[victim.peerId] || 0) > 0) {
             net.sendGuestDraft(victim);
           } else {
             victim.awaitingDraft = false;
@@ -6610,8 +6801,8 @@
 
       if (state.timeLeft <= 0) {
         state.timeLeft = 0;
-        if (net.active && net.role === "host" && net.conn && net.conn.open) {
-          net.conn.send({ t: "end", bs: state.scores.blue, rs: state.scores.red });
+        if (net.active && net.role === "host") {
+          net.broadcast({ t: "end", bs: state.scores.blue, rs: state.scores.red });
         }
         endMatch();
         return;
@@ -6788,7 +6979,7 @@
               h.scoreProg = Math.max(0, h.scoreProg - dt * 2);
             }
           } else if (h.isRemoteGuest && net.active && net.role === "host") {
-            const ri = net.remoteInput;
+            const ri = (h.peerId && net.guestInputs.get(h.peerId)) || net.remoteInput;
             const mag = Math.hypot(ri.mx, ri.my);
             if (mag > 0.05) {
               const spd = getEffectiveSpeed(h);
@@ -9196,6 +9387,12 @@
     if (onlineOpenBtn) onlineOpenBtn.addEventListener("click", openOnlineModal);
     document.getElementById("net-close-btn").addEventListener("click", () => {
       onlineModal.classList.add("hidden");
+    });
+        document.querySelectorAll(".net-diff-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        sfx.unlock();
+        net.setCpuDiff(btn.getAttribute("data-diff"));
+      });
     });
     document.getElementById("net-create-btn").addEventListener("click", () => net.createRoom());
     const roomCodeInput = document.getElementById("room-code-input");
