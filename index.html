@@ -1520,7 +1520,7 @@
 
     <!-- Dedicated Full-Screen Title Screen -->
     <div id="splash-screen">
-      <div class="splash-badge">3v3 SYNERGY MOBA ARENA</div>
+      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 1.0</span></div>
       <h1 class="splash-logo">⚡ シナジー・ユナイト</h1>
       <p class="splash-sub">3レーンを駆け抜け、ランダム3択のスキルを組み合わせて最強のシナジーを作ろう！</p>
       <div id="splash-trio" class="splash-trio"></div>
@@ -1588,7 +1588,7 @@
     <!-- Online 1v1 + CPU Room Modal (PeerJS P2P) -->
     <div id="online-modal" class="overlay hidden" style="z-index:48">
       <div class="modal-card" style="max-width:560px">
-        <h2 class="draft-title">🌐 オンライン対戦（1v1＋CPU）</h2>
+        <h2 class="draft-title">🌐 オンライン対戦（1v1＋CPU） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 1.0</span></h2>
         <p class="draft-sub">6ケタのルームコードで友達と直接対戦！残り4体はCPUが自動で参戦します。<br><span style="font-size:11px;color:#94a3b8;">※現在選択中のキャラがあなたの使用キャラになります（ホスト＝青 / ゲスト＝赤）</span></p>
 
         <div class="online-grid">
@@ -3261,6 +3261,7 @@
     // =========================================================================
     // GAME STATE
     // =========================================================================
+    const APP_VERSION = "1.0";
     let selectedHeroId = "flamia";
     let rafId = null;
     let lastTime = 0;
@@ -3509,6 +3510,8 @@
       active: false,
       roomCode: "",
       oppHeroId: "volton",
+      myRematch: false,
+      oppRematch: false,
       remoteInput: { mx: 0, my: 0, atk: false, score: false },
       sendTimer: 0,
       snapTimer: 0,
@@ -3551,6 +3554,8 @@
         this.peer = null;
         this.role = null;
         this.active = false;
+        this.myRematch = false;
+        this.oppRematch = false;
         this.remoteInput = { mx: 0, my: 0, atk: false, score: false };
         this.setBadge(false);
         const startBtn = document.getElementById("net-start-btn");
@@ -3666,7 +3671,8 @@
         conn.on("open", () => {
           this.setStatus("相手が接続しました！「バトル開始！」を押してください。");
           conn.send({ t: "hello", heroId: selectedHeroId });
-          document.getElementById("net-start-btn").classList.remove("hidden");
+          const sb = document.getElementById("net-start-btn");
+          if (sb) { sb.classList.remove("hidden"); sb.disabled = false; }
         });
         conn.on("data", (msg) => {
           if (!msg || !msg.t) return;
@@ -3679,6 +3685,12 @@
             this.remoteInput.my = Number(msg.my) || 0;
             this.remoteInput.atk = !!msg.atk;
             this.remoteInput.score = !!msg.score;
+          } else if (msg.t === "rematch") {
+            this.oppRematch = true;
+            this.updateRematchUI();
+            if (this.myRematch) {
+              setTimeout(() => this.sendStart(), 180);
+            }
           } else if (msg.t === "act" && this.active && state.heroes[3]) {
             const gh = state.heroes[3];
             if (gh.dead || gh.stunTimer > 0) return;
@@ -3715,13 +3727,20 @@
             const oppEl = document.getElementById("net-opp-hero");
             if (oppEl) oppEl.textContent = `ホスト: ${HEROES[this.oppHeroId].emoji} ${HEROES[this.oppHeroId].name}`;
           } else if (msg.t === "start") {
+            this.myRematch = false;
+            this.oppRematch = false;
             this.active = true;
             this.setBadge(true, "🌐 PvP (赤)");
-            document.getElementById("online-modal").classList.add("hidden");
+            const om = document.getElementById("online-modal");
+            if (om) om.classList.add("hidden");
             if (ui.splashScreen) ui.splashScreen.classList.add("hidden");
+            ui.resultModal.classList.add("hidden");
             startOnlineGuestMatch(msg);
           } else if (msg.t === "snap") {
             this.applySnapshot(msg);
+          } else if (msg.t === "rematch") {
+            this.oppRematch = true;
+            this.updateRematchUI();
           } else if (msg.t === "end") {
             if (msg.bs !== undefined) state.scores.blue = msg.bs;
             if (msg.rs !== undefined) state.scores.red = msg.rs;
@@ -3735,15 +3754,61 @@
           this.setBadge(false);
         });
       },
+      updateRematchUI() {
+        if (!this.active || !this.conn || !this.conn.open) return;
+        if (this.myRematch && this.oppRematch) {
+          ui.retryBtn.textContent = "🚀 再戦スタート！";
+        } else if (this.myRematch) {
+          ui.retryBtn.textContent = "⏳ 相手の再戦待ち...";
+        } else if (this.oppRematch) {
+          ui.retryBtn.textContent = "🔥 相手が再戦希望！タップで開始";
+        } else {
+          ui.retryBtn.textContent = "🔄 続けて再戦！";
+        }
+      },
+      requestRematch() {
+        if (!this.active || !this.conn || !this.conn.open) {
+          ui.retryBtn.textContent = "もう一度バトル！";
+          startMatch("match");
+          return;
+        }
+        this.myRematch = true;
+        try {
+          this.conn.send({ t: "rematch" });
+        } catch (e) {
+          showBanner("⚠️ 相手との通信が切れています", 2.5);
+          return;
+        }
+        this.updateRematchUI();
+        if (this.role === "host" && this.oppRematch) {
+          setTimeout(() => this.sendStart(), 180);
+        }
+      },
       sendStart() {
-        if (this.role !== "host" || !this.conn || !this.conn.open) return;
-        this.active = true;
-        this.setBadge(true, "🌐 PvP (青)");
-        document.getElementById("online-modal").classList.add("hidden");
-        if (ui.splashScreen) ui.splashScreen.classList.add("hidden");
-        startMatch("online_host");
-        const roster = state.heroes.map((h) => ({ heroId: h.heroId, team: h.team }));
-        this.conn.send({ t: "start", roster });
+        if (this.role !== "host") {
+          this.setStatus("ホスト側でのみ試合を開始できます。");
+          return;
+        }
+        if (!this.conn || !this.conn.open) {
+          this.setStatus("まだ相手とのデータ接続が準備中です。2〜3秒待ってからもう一度押してください。");
+          return;
+        }
+        try {
+          this.myRematch = false;
+          this.oppRematch = false;
+          this.active = true;
+          this.setBadge(true, "🌐 PvP (青)");
+          const om = document.getElementById("online-modal");
+          if (om) om.classList.add("hidden");
+          if (ui.splashScreen) ui.splashScreen.classList.add("hidden");
+          ui.resultModal.classList.add("hidden");
+          startMatch("online_host");
+          const roster = state.heroes.map((h) => ({ heroId: h.heroId, team: h.team }));
+          this.conn.send({ t: "start", roster });
+        } catch (err) {
+          this.setStatus(`試合開始エラー: ${err.message || err}`);
+          showBanner(`⚠️ 開始エラー: ${err.message || err}`, 3.5);
+        }
       },
       sendSnapshot() {
         if (!this.active || this.role !== "host" || !this.conn || !this.conn.open) return;
@@ -5533,6 +5598,13 @@
 
     function endMatch() {
       state.phase = "ended";
+      net.myRematch = false;
+      net.oppRematch = false;
+      if (net.active && net.conn && net.conn.open) {
+        net.updateRematchUI();
+      } else {
+        ui.retryBtn.textContent = "もう一度バトル！";
+      }
       ui.respawnOverlay.classList.add("hidden");
       document.getElementById("train-bar").classList.add("hidden");
       sfx.score();
@@ -6743,7 +6815,13 @@
     }
 
     ui.startBtn.addEventListener("click", () => startMatch("match"));
-    ui.retryBtn.addEventListener("click", () => startMatch(state.mode));
+    ui.retryBtn.addEventListener("click", () => {
+      if (net.active && (state.mode === "online_host" || state.mode === "online_guest")) {
+        net.requestRematch();
+      } else {
+        startMatch(state.mode);
+      }
+    });
     document.getElementById("draft-reroll-btn").addEventListener("click", () => {
       if (state.mode !== "training" && state.rerollsLeft <= 0) return;
       sfx.unlock(); sfx.hit(false, false, "mimicla");
@@ -6935,6 +7013,8 @@
     }
 
     window.onload = () => {
+      const verTxt = `Ver. ${APP_VERSION}`;
+      ["app-ver-badge", "online-ver-badge"].forEach((id) => { const el = document.getElementById(id); if (el) el.textContent = verTxt; });
       renderSplashTrio();
       renderCharSelect();
       resize();
