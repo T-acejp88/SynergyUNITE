@@ -1792,7 +1792,7 @@
 
     <!-- Dedicated Full-Screen Title Screen -->
     <div id="splash-screen">
-      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 4.3</span></div>
+      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 4.5</span></div>
       <h1 class="splash-logo">⚡ シナジー・ユナイト</h1>
       <p class="splash-sub">3レーンを駆け抜け、ランダム3択のスキルを組み合わせて最強のシナジーを作ろう！</p>
       <div id="splash-trio" class="splash-trio"></div>
@@ -1890,7 +1890,7 @@
     <!-- Online 1v1 + CPU Room Modal (PeerJS P2P) -->
     <div id="online-modal" class="overlay hidden" style="z-index:48">
       <div class="modal-card" style="max-width:640px; max-height:92vh; overflow-y:auto;">
-        <h2 class="draft-title">🌐 オンライン対戦（最大3v3・6人） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 4.3</span></h2>
+        <h2 class="draft-title">🌐 オンライン対戦（最大3v3・6人） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 4.5</span></h2>
         <p class="draft-sub">6ケタのルームコードで最大6人まで対戦！空いた枠にはCPUが自動参戦します。<br><span style="font-size:11px;color:#94a3b8;">※ホストはチーム編成とCPU難易度を変更できます</span></p>
 
         <div class="online-grid">
@@ -3871,7 +3871,7 @@
     // =========================================================================
     // GAME STATE
     // =========================================================================
-    const APP_VERSION = "4.3";
+    const APP_VERSION = "4.5";
     let selectedHeroId = "flamia";
     let rafId = null;
     let lastTime = 0;
@@ -4278,7 +4278,7 @@
           const tag = s.type === "host" ? "👑" : (s.type === "guest" ? "🎮" : "🤖");
           const label = s.type === "cpu" ? "CPU" : `${s.name}${isMe ? " (あなた)" : ""}`;
           const swapBtn = (this.role === "host" && s.type !== "cpu")
-            ? `<button class="icon-btn" style="padding:2px 7px; font-size:10px; border-color:#fde047; color:#fef08a;" onclick="net.swapSlotTeam(${s.idx})">⇄移動</button>`
+            ? `<button type="button" class="icon-btn net-swap-btn" data-swap-idx="${s.idx}" style="padding:3px 8px; font-size:11px; border-color:#fde047; color:#fef08a; cursor:pointer;">⇄移動</button>`
             : "";
           return `<div style="display:flex; align-items:center; justify-content:space-between; gap:6px; padding:5px 8px; border-radius:8px; background:${isMe ? "rgba(250,204,21,0.16)" : "rgba(15,23,42,0.6)"}; border:1px solid ${isMe ? "rgba(250,204,21,0.55)" : "rgba(148,163,184,0.2)"}; font-size:12px;">
             <span style="font-weight:${s.type === "cpu" ? "600" : "800"}; color:${s.type === "cpu" ? "#94a3b8" : "#f8fafc"};">${tag} ${label}</span>
@@ -4287,6 +4287,13 @@
         };
         blueEl.innerHTML = this.slots.slice(0, 3).map(makeRow).join("");
         redEl.innerHTML = this.slots.slice(3, 6).map(makeRow).join("");
+        panel.querySelectorAll(".net-swap-btn").forEach((b) => {
+          b.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            sfx.unlock();
+            this.swapSlotTeam(Number(b.getAttribute("data-swap-idx")));
+          });
+        });
       },
       cleanup() {
         if (this.connectTimer) { clearTimeout(this.connectTimer); this.connectTimer = null; }
@@ -4908,6 +4915,8 @@
       },
     };
 
+    window.net = net;
+
     function startOnlineGuestMatch(msg) {
       sfx.unlock();
       if (!sfx.bgmMuted) sfx.startBgm();
@@ -5135,7 +5144,10 @@
       const magLv = h.passives.p_magnet || 0;
       if (magLv > 0) amount *= (1 + magLv * 0.2);
       if ((h.passives.p_bounty || 0) > 0) amount *= (1 + h.passives.p_bounty * 0.25);
-      h.xp += amount;
+      const oppTeamXp = h.team === "blue" ? "red" : "blue";
+      const xpDiff = (state.scores[h.team] || 0) - (state.scores[oppTeamXp] || 0);
+      const comebackXpMult = xpDiff <= -12 ? 1.22 : 1.0;
+      h.xp += amount * comebackXpMult;
       let leveledUp = false;
       while (h.lv < 12 && h.xp >= xpNeeded(h.lv)) {
         leveledUp = true;
@@ -5147,20 +5159,13 @@
         spawnParticles(h.x, h.y, "#fde047", 14, 130);
         if (h.isPlayer) {
           sfx.levelUp();
-          state.pendingDrafts++;
+          if (state.mode === "training") state.pendingDrafts++;
         } else if (h.isRemoteGuest && net.active && net.role === "host") {
-          if (h.peerId) net.guestPendingDrafts[h.peerId] = (net.guestPendingDrafts[h.peerId] || 0) + 1;
           net.sendFx("levelUp");
-        } else {
-          aiPickSkill(h);
         }
       }
-      if (leveledUp && h.isPlayer && state.pendingDrafts > 0 && state.phase === "playing") {
-        if (state.mode === "training") {
-          openDraft();
-        } else {
-          spawnText(h.x, h.y - 52, "✨ KO時にスキル選択！", "#fde047", 13);
-        }
+      if (leveledUp && h.isPlayer && state.mode === "training" && state.pendingDrafts > 0 && state.phase === "playing") {
+        openDraft();
       }
     }
 
@@ -6778,16 +6783,16 @@
         showBanner("⚡ 上下に中ボス出現！ ファルコン(加速) ＆ ゴーレム(盾)！", 3.6); net.sendBanner("⚡ 上下に中ボス出現！ ファルコン(加速) ＆ ゴーレム(盾)！", 4.0); net.sendFx("boss");
       }
 
-      // Pre-spawn warning: Central Boss (50s)
-      if (!state.bossWarned && state.elapsed >= 50 && !state.bossSpawned) {
+      // Pre-spawn warning: Central Boss (1:08 remaining -> 8s before Final Spurt!)
+      if (state.mode !== "training" && !state.bossWarned && state.timeLeft <= FINAL_SPURT + 8 && !state.bossSpawned) {
         state.bossWarned = true;
         sfx.boss();
         state.shake = Math.max(state.shake, 5);
-        showBanner("⚠️ 警告：8秒後に中央ボス【レジェンド巨神】登場！", 3.6);
-        net.sendBanner("⚠️ 中央に異変… 8秒後に【レジェンド巨神】が出現！ 集合せよ！", 3.6);
+        showBanner("⚠️ 警告：8秒後に中央ボス【レジェンド巨神】登場！逆転のチャンス！", 3.8);
+        net.sendBanner("⚠️ 警告：8秒後に中央ボス【レジェンド巨神】登場！逆転のチャンス！", 3.8);
       }
-      // Boss spawn at 2:00 remaining (58s elapsed)
-      if (!state.bossSpawned && state.elapsed >= 58) {
+      // Boss spawn at 1:00 remaining (Final Spurt comeback showdown!)
+      if (state.mode !== "training" && !state.bossSpawned && state.timeLeft <= FINAL_SPURT) {
         state.bossSpawned = true;
         sfx.boss();
         state.shake = Math.max(state.shake, 16);
@@ -6822,6 +6827,40 @@
           if (b.timer <= 0) b.active = true;
         }
       });
+
+      // Timed Skill Drafts + Comeback Catch-Up (losing team gets skills faster!)
+      if (state.mode !== "training" && state.countdown <= 0 && !(net.active && net.role === "guest")) {
+        for (const h of state.heroes) {
+          if (h.isDummy) continue;
+          if (h.draftTimer === undefined) h.draftTimer = 20;
+          const oppT = h.team === "blue" ? "red" : "blue";
+          const diff = (state.scores[h.team] || 0) - (state.scores[oppT] || 0);
+          const draftRate = diff <= -25 ? 1.85 : (diff <= -10 ? 1.48 : (diff <= -1 ? 1.2 : 1.0));
+          h.draftRate = draftRate;
+          if (!h.dead && diff <= -12) h.ultCharge = Math.min(100, h.ultCharge + dt * 1.4);
+          h.draftTimer -= dt * draftRate;
+          if (h.draftTimer <= 0) {
+            h.draftTimer = 28;
+            if (h.isPlayer) {
+              state.pendingDrafts++;
+              sfx.levelUp();
+              spawnText(h.x, h.y - 52, "✨ スキル権+1（KO時に選択）", "#fde047", 13);
+              if (h.dead && ui.draftModal.classList.contains("hidden") && state.phase === "playing") {
+                openDraft();
+              }
+            } else if (h.isRemoteGuest && net.active && net.role === "host" && h.peerId) {
+              net.guestPendingDrafts[h.peerId] = (net.guestPendingDrafts[h.peerId] || 0) + 1;
+              net.sendFx("levelUp");
+              if (h.dead && !h.awaitingDraft) {
+                h.awaitingDraft = true;
+                net.sendGuestDraft(h);
+              }
+            } else {
+              aiPickSkill(h);
+            }
+          }
+        }
+      }
 
       // Update Heroes
       for (const h of state.heroes) {
@@ -7648,12 +7687,30 @@
       ui.hudCap.textContent = p.energyCap;
       ui.hudKda.textContent = `KO ${p.kos}`;
 
-      // Pending banked skill-draft indicator
+      // Timed Skill Draft countdown & comeback boost indicator
       const pdBadge = document.getElementById("pending-draft-badge");
       if (pdBadge) {
-        if (state.mode !== "training" && state.pendingDrafts > 0 && state.phase === "playing") {
+        if (state.mode !== "training" && state.phase === "playing" && state.countdown <= 0) {
           pdBadge.style.display = "block";
-          pdBadge.textContent = `✨ スキル選択権 +${state.pendingDrafts}（KO時に選択）`;
+          if (state.pendingDrafts > 0) {
+            pdBadge.style.background = "linear-gradient(90deg,#f59e0b,#eab308)";
+            pdBadge.style.color = "#0f172a";
+            pdBadge.textContent = `✨ スキル選択権 +${state.pendingDrafts}（KO時に選択）`;
+          } else {
+            const oppT = p.team === "blue" ? "red" : "blue";
+            const diff = (state.scores[p.team] || 0) - (state.scores[oppT] || 0);
+            const rate = diff <= -25 ? 1.85 : (diff <= -10 ? 1.48 : (diff <= -1 ? 1.2 : 1.0));
+            const rem = Math.max(1, Math.ceil((p.draftTimer !== undefined ? p.draftTimer : 20) / rate));
+            if (diff <= -10) {
+              pdBadge.style.background = "linear-gradient(90deg,#ef4444,#f97316)";
+              pdBadge.style.color = "#ffffff";
+              pdBadge.textContent = `🔥 逆転ブースト！スキル権まで ${rem}s`;
+            } else {
+              pdBadge.style.background = "rgba(15,23,42,0.82)";
+              pdBadge.style.color = "#fef08a";
+              pdBadge.textContent = `⏱ 次のスキル権まで ${rem}s`;
+            }
+          }
         } else {
           pdBadge.style.display = "none";
         }
