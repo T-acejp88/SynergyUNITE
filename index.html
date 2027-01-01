@@ -2204,7 +2204,7 @@
 
     <!-- Dedicated Full-Screen Title Screen -->
     <div id="splash-screen">
-      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 5.4</span></div>
+      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 5.6</span></div>
       <img class="splash-logo-img" data-ui-asset="ui_title_logo" alt="シナジー・ユナイト" />
       <div id="splash-trio" class="splash-trio"></div>
       <div style="display:flex; gap:12px; flex-wrap:wrap; justify-content:center; align-items:center; margin-top:4px;">
@@ -3091,8 +3091,8 @@
         color: "#2563eb",
         colorLight: "#93c5fd",
         desc: "蒼い氷狼。凍気と盾で粘り強く戦うタイマン最強の前線ファイター。",
-        hp: 900, hpLv: 112, atk: 47, atkLv: 7, spd: 232, range: 152, atkCd: 0.44,
-        bars: { atk: 78, def: 84, mob: 60 },
+        hp: 900, hpLv: 112, atk: 51, atkLv: 8, spd: 246, range: 156, atkCd: 0.41,
+        bars: { atk: 88, def: 86, mob: 70 },
         startSkill: "frost_fang",
         basic: { type: "近接・狼撃", desc: "高火力の近接スラッシュ。3発目は広範囲の強化斬撃で、氷結タグと組むと相手を逃さず減速・凍結！" },
         ult: { icon: "🐺", name: "フェンリル・ストライク", type: "突進フィニッシュ", desc: "前方へ超高速突進し、着地地点に絶大ダメージ＆1.5秒凍結を叩き込む。" },
@@ -3105,8 +3105,8 @@
         color: "#e2e8f0",
         colorLight: "#ffffff",
         desc: "光の妖精。味方回復・加速と敵への炎上を両立する集団戦の要。",
-        hp: 720, hpLv: 88, atk: 43, atkLv: 7, spd: 262, range: 290, atkCd: 0.43,
-        bars: { atk: 64, def: 64, mob: 76 },
+        hp: 720, hpLv: 88, atk: 46, atkLv: 7, spd: 268, range: 295, atkCd: 0.40,
+        bars: { atk: 76, def: 68, mob: 82 },
         startSkill: "star_light",
         basic: { type: "遠距離・光弾", desc: "射程290の光の弾で後方から安全に攻撃。3発目は貫通する強化光弾で集団戦に強い。" },
         ult: { icon: "☀️", name: "ソーラー・フェスティバル", type: "全体回復＋炎上", desc: "味方全員のHPを大回復＆加速し、マップ上の敵全員に炎上ダメージ！" },
@@ -3133,8 +3133,8 @@
         color: "#1e3a8a",
         colorLight: "#facc15",
         desc: "星のマグネットゴーレム。磁力で敵を引き寄せて拘束し、集団戦を支配する。",
-        hp: 1010, hpLv: 126, atk: 42, atkLv: 6, spd: 218, range: 210, atkCd: 0.48,
-        bars: { atk: 58, def: 98, mob: 44 },
+        hp: 1010, hpLv: 126, atk: 45, atkLv: 7, spd: 226, range: 215, atkCd: 0.45,
+        bars: { atk: 68, def: 98, mob: 52 },
         startSkill: "magnet_pull",
         basic: { type: "中距離・磁気弾", desc: "堅実な磁気ショット。3発目は貫通する強化磁弾となり、氷結タグで減速付与。" },
         ult: { icon: "🌀", name: "ブラックホール・コア", type: "広範囲吸引＋拘束", desc: "周囲の敵を中央に強く引き寄せ、大ダメージと1.3秒スタンを与える！" },
@@ -3296,7 +3296,7 @@
       // --- Abyssul Specific ---
       frost_fang: {
         id: "frost_fang", name: "フロストファング", icon: "🐺", type: "active", hero: "abyssul", tags: ["frost"],
-        cd: 4.2, desc: "前方に踏み込みつつ凍気の牙で噛みつき＆減速。",
+        cd: 3.8, desc: "氷の盾を得て踏み込み噛みつき＆減速。減速・凍結中の敵には1.3倍ダメージ＆HP吸収！",
       },
       ice_armor: {
         id: "ice_armor", name: "アイスアーマー", icon: "🧊", type: "active", hero: "abyssul", tags: ["frost", "guard"],
@@ -3314,7 +3314,7 @@
       // --- Luminaria Specific ---
       star_light: {
         id: "star_light", name: "スターライト", icon: "✨", type: "active", hero: "luminaria", tags: ["burn", "score"],
-        cd: 4.4, desc: "光の弾で敵を炎上させ、自分のHPも少し回復。",
+        cd: 4.0, desc: "貫通する炎上の光弾を放ち、自分と近くの傷ついた味方1人を回復＆加速する。",
       },
       sun_burst: {
         id: "sun_burst", name: "サンバースト", icon: "☀️", type: "active", hero: "luminaria", tags: ["burn", "spark"],
@@ -3350,7 +3350,7 @@
       // --- Gravion Specific ---
       magnet_pull: {
         id: "magnet_pull", name: "マグネットプル", icon: "🧲", type: "active", hero: "gravion", tags: ["guard", "spark"],
-        cd: 5.4, desc: "周囲の敵を自分の方へ引き寄せ、減速＆ダメージ。",
+        cd: 5.0, desc: "周囲の敵を引き寄せて短時間スタン＆減速。巻き込んだ数に応じて磁力シールドを獲得！",
       },
       star_shield: {
         id: "star_shield", name: "スター・バリア", icon: "🛡️", type: "active", hero: "gravion", tags: ["guard", "frost"],
@@ -4476,7 +4476,7 @@
     // =========================================================================
     // GAME STATE
     // =========================================================================
-    const APP_VERSION = "5.4";
+    const APP_VERSION = "5.6";
     let selectedHeroId = "flamia";
     let rafId = null;
     let lastTime = 0;
@@ -6996,12 +6996,33 @@
           aoeDamage(h, tx, ty, 135, h.atk * 1.85 * lvMult, { tag: "burn", burn: true });
           break;
         }
-        case "frost_fang":
-          h.dashTimer = 0.15;
-          h.dashVx = Math.cos(angle) * 650;
-          h.dashVy = Math.sin(angle) * 650;
-          aoeDamage(h, h.x + Math.cos(angle) * 65, h.y + Math.sin(angle) * 65, 105, h.atk * 1.7 * lvMult, { tag: "frost", slow: true });
+        case "frost_fang": {
+          h.dashTimer = 0.16;
+          h.dashVx = Math.cos(angle) * 700;
+          h.dashVy = Math.sin(angle) * 700;
+          gainShield(h, h.maxHp * 0.12);
+          const fx = h.x + Math.cos(angle) * 68;
+          const fy = h.y + Math.sin(angle) * 68;
+          let chilledHit = false;
+          state.heroes.forEach((e) => {
+            if (!e.dead && e.team !== h.team && Math.hypot(e.x - fx, e.y - fy) <= 112 + e.r) {
+              const isChilled = e.slowTimer > 0 || e.stunTimer > 0;
+              if (isChilled) chilledHit = true;
+              dealDamage(h, e, h.atk * 1.85 * (isChilled ? 1.3 : 1.0) * lvMult, { tag: "frost", slow: true });
+            }
+          });
+          state.wilds.forEach((w) => {
+            if (!w.dead && Math.hypot(w.x - fx, w.y - fy) <= 112 + w.r) {
+              dealDamage(h, w, h.atk * 1.85 * lvMult, { tag: "frost", slow: true });
+            }
+          });
+          if (chilledHit) {
+            h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.07);
+            spawnParticles(h.x, h.y, "#67e8f9", 14, 130);
+          }
+          spawnParticles(fx, fy, "#93c5fd", 18, 150);
           break;
+        }
         case "ice_armor":
           gainShield(h, h.maxHp * 0.3 * lvMult);
           aoeDamage(h, h.x, h.y, 150, h.atk * 1.15 * lvMult, { tag: "frost", slow: true });
@@ -7017,15 +7038,31 @@
           });
           aoeDamage(h, h.x + Math.cos(angle) * 60, h.y + Math.sin(angle) * 60, 125, h.atk * 1.95 * lvMult, { tag: "frost", slow: true, burn: true });
           break;
-        case "star_light":
+        case "star_light": {
           state.projectiles.push({
             owner: h, team: h.team, x: h.x, y: h.y,
-            vx: Math.cos(angle) * 600, vy: Math.sin(angle) * 600,
-            r: 13, dmg: h.atk * 1.45 * lvMult, life: 0.68, color: "#f472b6",
-            pierce: 2, burn: true, tag: "burn", hitSet: new Set(),
+            vx: Math.cos(angle) * 620, vy: Math.sin(angle) * 620,
+            r: 14, dmg: h.atk * 1.6 * lvMult, life: 0.72, color: "#f472b6",
+            pierce: 3, burn: true, tag: "burn", hitSet: new Set(),
           });
-          h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.1 * lvMult);
+          h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.12 * lvMult);
+          h.hasteTimer = Math.max(h.hasteTimer, 2.0);
+          // Also heal & haste the most injured nearby ally within 290px
+          let bestAlly = null;
+          let bestRatio = 2;
+          state.heroes.forEach((a) => {
+            if (!a.dead && a !== h && a.team === h.team && Math.hypot(a.x - h.x, a.y - h.y) <= 290) {
+              const ratio = a.hp / Math.max(1, a.maxHp);
+              if (ratio < bestRatio) { bestRatio = ratio; bestAlly = a; }
+            }
+          });
+          if (bestAlly) {
+            bestAlly.hp = Math.min(bestAlly.maxHp, bestAlly.hp + bestAlly.maxHp * 0.12 * lvMult);
+            bestAlly.hasteTimer = Math.max(bestAlly.hasteTimer, 2.0);
+            spawnParticles(bestAlly.x, bestAlly.y, "#fef08a", 12, 110);
+          }
           break;
+        }
         case "sun_burst":
           spawnParticles(h.x, h.y, "#fde047", 24, 180);
           aoeDamage(h, h.x, h.y, 170, h.atk * 1.55 * lvMult, { tag: "burn", burn: true });
@@ -7064,19 +7101,25 @@
             });
           });
           break;
-        case "magnet_pull":
-          state.heroes.filter((e) => !e.dead && e.team !== h.team && Math.hypot(e.x - h.x, e.y - h.y) < 250).forEach((e) => {
-            e.x += (h.x - e.x) * 0.52;
-            e.y += (h.y - e.y) * 0.52;
-            dealDamage(h, e, h.atk * 1.45 * lvMult, { tag: "spark", slow: true });
+        case "magnet_pull": {
+          let pulled = 0;
+          state.heroes.filter((e) => !e.dead && e.team !== h.team && Math.hypot(e.x - h.x, e.y - h.y) < 275).forEach((e) => {
+            e.x += (h.x - e.x) * 0.55;
+            e.y += (h.y - e.y) * 0.55;
+            dealDamage(h, e, h.atk * 1.6 * lvMult, { tag: "spark", slow: true, stun: 0.45 });
+            pulled++;
           });
-          state.wilds.filter((w) => !w.dead && Math.hypot(w.x - h.x, w.y - h.y) < 250).forEach((w) => {
-            w.x += (h.x - w.x) * 0.52;
-            w.y += (h.y - w.y) * 0.52;
-            dealDamage(h, w, h.atk * 1.45 * lvMult, { tag: "spark", slow: true });
+          state.wilds.filter((w) => !w.dead && Math.hypot(w.x - h.x, w.y - h.y) < 275).forEach((w) => {
+            w.x += (h.x - w.x) * 0.55;
+            w.y += (h.y - w.y) * 0.55;
+            dealDamage(h, w, h.atk * 1.6 * lvMult, { tag: "spark", slow: true });
+            pulled++;
           });
-          spawnParticles(h.x, h.y, "#facc15", 20, 160);
+          const shieldPct = Math.min(0.28, 0.08 + pulled * 0.05);
+          gainShield(h, h.maxHp * shieldPct);
+          spawnParticles(h.x, h.y, "#facc15", 24, 175);
           break;
+        }
         case "star_shield":
           gainShield(h, h.maxHp * 0.34);
           aoeDamage(h, h.x, h.y, 165, h.atk * 1.25 * lvMult, { tag: "frost", slow: true });
@@ -7666,6 +7709,16 @@
             h.slowTimer = 0;
             h.stunTimer = 0;
             h.stunImmuneTimer = 0;
+            // Reset all active skill cooldowns & action timers on respawn
+            if (h.activeSkills) h.activeSkills.forEach((s) => { s.cd = 0; });
+            h.atkTimer = 0;
+            h.scoreCd = 0;
+            h.jumpPadCd = 0;
+            h.speedPadCd = 0;
+            h.combatTimer = 0;
+            h.dashTimer = 0;
+            h.scoreProg = 0;
+            h.scoringGoal = null;
             h._respawnWarned = false;
             if (h.isDummy) { h.x = h.id === "dummy_1" ? 970 : 970; h.y = h.id === "dummy_1" ? 640 : 755; h.invulnTimer = 0; } else { h.x = h.spawnX != null ? h.spawnX : (h.team === "blue" ? 130 : WORLD_W - 130); h.y = h.spawnY != null ? h.spawnY : 680; }
             spawnParticles(h.x, h.y, "#67e8f9", 18, 120);
