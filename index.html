@@ -1792,7 +1792,7 @@
 
     <!-- Dedicated Full-Screen Title Screen -->
     <div id="splash-screen">
-      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 4.8</span></div>
+      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 4.9</span></div>
       <h1 class="splash-logo">⚡ シナジー・ユナイト</h1>
       <p class="splash-sub">3レーンを駆け抜け、ランダム3択のスキルを組み合わせて最強のシナジーを作ろう！</p>
       <div id="splash-trio" class="splash-trio"></div>
@@ -1890,7 +1890,7 @@
     <!-- Online 1v1 + CPU Room Modal (PeerJS P2P) -->
     <div id="online-modal" class="overlay hidden" style="z-index:48">
       <div class="modal-card" style="max-width:640px; max-height:92vh; overflow-y:auto;">
-        <h2 class="draft-title">🌐 オンライン対戦（最大3v3・6人） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 4.8</span></h2>
+        <h2 class="draft-title">🌐 オンライン対戦（最大3v3・6人） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 4.9</span></h2>
         <p class="draft-sub">6ケタのルームコードで最大6人まで対戦！空いた枠にはCPUが自動参戦します。<br><span style="font-size:11px;color:#94a3b8;">※ホストはチーム編成とCPU難易度を変更できます</span></p>
 
         <div class="online-grid">
@@ -3962,7 +3962,7 @@
     // =========================================================================
     // GAME STATE
     // =========================================================================
-    const APP_VERSION = "4.8";
+    const APP_VERSION = "4.9";
     let selectedHeroId = "flamia";
     let rafId = null;
     let lastTime = 0;
@@ -5709,8 +5709,14 @@
       victim.shield = 0;
       victim.scoreProg = 0;
       victim.scoringGoal = null;
-      victim.respawnMax = victim.isDummy ? 2.0 : (4 + victim.lv * 0.9);
+      const _vOpp = victim.team === "blue" ? "red" : "blue";
+      const _vDiff = (state.scores[victim.team] || 0) - (state.scores[_vOpp] || 0);
+      const _vStreak = victim.killStreak || 0;
+      const _scoreAdj = _vDiff <= -25 ? -1.8 : (_vDiff <= -10 ? -1.0 : (_vDiff >= 25 ? 1.8 : (_vDiff >= 10 ? 1.0 : 0)));
+      const _streakAdj = _vStreak >= 2 ? 0.8 : 0;
+      victim.respawnMax = victim.isDummy ? 2.0 : Math.max(3.0, Math.min(9.5, Number((3.6 + victim.lv * 0.55 + _scoreAdj + _streakAdj).toFixed(1))));
       victim.respawnTimer = victim.respawnMax;
+      victim.killStreak = 0;
       spawnParticles(victim.x, victim.y, victim.colorLight, 20, 170);
       spawnText(victim.x, victim.y - 20, "KO!", "#f87171", 22);
       if (net.active && net.role === "host" && (victim.isRemoteGuest || (killer && killer.isRemoteGuest))) {
@@ -5760,11 +5766,26 @@
 
       if (killer && killer.heroId) {
         killer.kos++;
+        killer.killStreak = (killer.killStreak || 0) + 1;
         addKillFeed(`${killer.emoji}${killer.name}`, `${victim.emoji}${victim.name}`, killer.team);
         if (net.active && net.role === "host") {
           net.sendFx("killfeed", { killer: `${killer.emoji}${killer.name}`, victim: `${victim.emoji}${victim.name}`, team: killer.team });
         }
         grantXp(killer, 75 + victim.lv * 18);
+        // Shutdown Bounty: bonus XP, energy & Ult charge for stopping a streaking or higher-level enemy
+        const lvGap = victim.lv - killer.lv;
+        if (!victim.isDummy && (_vStreak >= 2 || lvGap >= 2)) {
+          const bonusXp = 55 + Math.max(0, lvGap) * 35 + Math.max(0, _vStreak - 1) * 30;
+          const bonusEnergy = Math.min(10, 4 + Math.max(0, lvGap) * 2 + Math.max(0, _vStreak - 1) * 2);
+          grantXp(killer, bonusXp);
+          killer.energy = Math.min(killer.energyCap, killer.energy + bonusEnergy);
+          killer.ultCharge = Math.min(100, killer.ultCharge + 18);
+          spawnText(victim.x, victim.y - 46, `💥 SHUTDOWN!! +${bonusEnergy}💎`, "#facc15", 17);
+          const sdMsg = `💥 SHUTDOWN!! ${killer.name} が強敵 ${victim.name} を撃破！`;
+          showBanner(sdMsg, 2.8);
+          net.sendBanner(sdMsg, 2.8);
+          addHighlight("💥", `${killer.name} が ${victim.name} をシャットダウン！`);
+        }
         // Burn(2) explosion on KO
         if (victim.burnTimer > 0 && killer.synCounts.burn >= 2) {
           spawnParticles(victim.x, victim.y, "#f97316", 18, 160);
@@ -7152,26 +7173,36 @@
           gainShield(h, h.maxHp * 0.16);
         }
 
-        // Base fountain healing
+        // Base fountain healing + anti-spawn-camp shield
         const baseX = h.team === "blue" ? 115 : WORLD_W - 115;
-        if (Math.hypot(h.x - baseX, h.y - 680) < 110) {
-          h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.24 * dt);
+        if (Math.hypot(h.x - baseX, h.y - 680) < 120) {
+          h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.30 * dt);
+          const fCap = h.maxHp * 0.32;
+          if (h.shield < fCap) h.shield = Math.min(fCap, h.shield + h.maxHp * 0.25 * dt);
         }
 
-        // Allied Goal Zone healing: stand inside an allied goal for 1.0s to trigger steady HP recovery!
-        const allyGoal = state.goals.find((g) => g.team === h.team && !g.destroyed && Math.hypot(h.x - g.x, h.y - g.y) <= g.r + 8);
-        if (allyGoal && h.hp < h.maxHp) {
+        // Allied Goal Zone Defense Buff (healing + defensive shield, stronger when trailing!)
+        const allyGoal = state.goals.find((g) => g.team === h.team && !g.destroyed && Math.hypot(h.x - g.x, h.y - g.y) <= g.r + 12);
+        if (allyGoal) {
           h.allyGoalTimer += dt;
-          if (h.allyGoalTimer >= 1.0) {
-            const rate = allyGoal.base ? 0.16 : 0.11;
-            const healAmt = h.maxHp * rate * dt;
-            h.hp = Math.min(h.maxHp, h.hp + healAmt);
+          if (h.allyGoalTimer >= 0.45) {
+            const oppT = h.team === "blue" ? "red" : "blue";
+            const gDiff = (state.scores[h.team] || 0) - (state.scores[oppT] || 0);
+            const trailingBoost = gDiff <= -15 ? 1.35 : 1.0;
+            const rate = (allyGoal.base ? 0.18 : 0.12) * trailingBoost;
+            if (h.hp < h.maxHp) {
+              h.hp = Math.min(h.maxHp, h.hp + h.maxHp * rate * dt);
+            }
+            const shieldCap = h.maxHp * ((allyGoal.base ? 0.20 : 0.14) + (gDiff <= -15 ? 0.08 : 0));
+            if (h.shield < shieldCap) {
+              h.shield = Math.min(shieldCap, h.shield + h.maxHp * 0.10 * trailingBoost * dt);
+            }
             h.goalHealTick -= dt;
             if (h.goalHealTick <= 0) {
-              h.goalHealTick = 0.55;
+              h.goalHealTick = 0.65;
               spawnParticles(h.x, h.y, "#4ade80", 5, 55);
-              if (h.isPlayer) {
-                spawnText(h.x, h.y - 28, `+${Math.round(h.maxHp * rate * 0.55)}`, "#4ade80", 13);
+              if (h.isPlayer && h.hp < h.maxHp) {
+                spawnText(h.x, h.y - 28, `🛡️ +${Math.round(h.maxHp * rate * 0.65)}`, "#4ade80", 13);
               }
             }
           }
@@ -7282,15 +7313,19 @@
             const baseTime = g.vuln > 0 ? 0.18 : 0.75 + h.energy * 0.032;
             h.scoreProg += (dt / baseTime) * getScoreSpeedMult(h);
             if (h.scoreProg >= 1) {
-              const pts = h.energy * (state.timeLeft <= FINAL_SPURT ? 2 : 1);
               const oppT = h.team === "blue" ? "red" : "blue";
               const prevDiff = state.scores[h.team] - state.scores[oppT];
+              const spurtMult = state.timeLeft <= FINAL_SPURT ? 2 : 1;
+              const comebackMult = prevDiff <= -40 ? 1.5 : (prevDiff <= -20 ? 1.25 : 1.0);
+              const pts = Math.round(h.energy * spurtMult * comebackMult);
               state.scores[h.team] += pts;
               const newDiff = state.scores[h.team] - state.scores[oppT];
               if (prevDiff <= -10 && newDiff > 0) {
-                showBanner(`🌟 大逆転ゴール！ ${h.name} (+${pts}点) COMEBACK!!`, 3.4);
+                const cbMsg = `🌟 大逆転ゴール！ ${h.name} (+${pts}点) COMEBACK!!`;
+                showBanner(cbMsg, 3.4);
+                net.sendBanner(cbMsg, 3.4);
                 state.shake = Math.max(state.shake, 12);
-                state.shockwaves.push({ x: g.x, y: g.y, r: 16, maxR: 260, width: 10, color: "#fde047", life: 0.85, maxLife: 0.85 });
+                state.shockwaves.push({ x: g.x, y: g.y, r: 16, speed: 340, width: 10, color: "#fde047", life: 0.85, maxLife: 0.85 });
                 addHighlight("🌟", `${h.name} の大逆転ゴール (+${pts}点)！`);
               }
               h.scored += pts;
@@ -7301,7 +7336,8 @@
               grantXp(h, 40 + pts * 1.4);
               h.ultCharge = Math.min(100, h.ultCharge + 16);
               spawnParticles(g.x, g.y, "#fde047", 24, 180);
-              spawnText(g.x, g.y - 45, `+${pts} GOAL!`, "#fde047", 22);
+              const goalTxt = comebackMult > 1 ? `+${pts} GOAL! (逆転${comebackMult}x)` : `+${pts} GOAL!`;
+              spawnText(g.x, g.y - 45, goalTxt, comebackMult > 1 ? "#fb923c" : "#fde047", comebackMult > 1 ? 23 : 22);
               if (h.isPlayer) {
                 sfx.score();
                 state.shake = Math.max(state.shake, 8);
@@ -7937,9 +7973,10 @@
             const rate = diff <= -25 ? 1.85 : (diff <= -10 ? 1.48 : (diff <= -1 ? 1.2 : 1.0));
             const rem = Math.max(1, Math.ceil((p.draftTimer !== undefined ? p.draftTimer : 20) / rate));
             if (diff <= -10) {
+              const gBoostTxt = diff <= -40 ? "得点1.5x・" : (diff <= -20 ? "得点1.25x・" : "");
               pdBadge.style.background = "linear-gradient(90deg,#ef4444,#f97316)";
               pdBadge.style.color = "#ffffff";
-              pdBadge.textContent = `🔥 逆転ブースト！スキル権まで ${rem}s`;
+              pdBadge.textContent = `🔥 逆転ブースト(${gBoostTxt}スキル ${rem}s)`;
             } else {
               pdBadge.style.background = "rgba(15,23,42,0.82)";
               pdBadge.style.color = "#fef08a";
