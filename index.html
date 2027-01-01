@@ -1792,7 +1792,7 @@
 
     <!-- Dedicated Full-Screen Title Screen -->
     <div id="splash-screen">
-      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 4.7</span></div>
+      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 4.8</span></div>
       <h1 class="splash-logo">⚡ シナジー・ユナイト</h1>
       <p class="splash-sub">3レーンを駆け抜け、ランダム3択のスキルを組み合わせて最強のシナジーを作ろう！</p>
       <div id="splash-trio" class="splash-trio"></div>
@@ -1890,7 +1890,7 @@
     <!-- Online 1v1 + CPU Room Modal (PeerJS P2P) -->
     <div id="online-modal" class="overlay hidden" style="z-index:48">
       <div class="modal-card" style="max-width:640px; max-height:92vh; overflow-y:auto;">
-        <h2 class="draft-title">🌐 オンライン対戦（最大3v3・6人） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 4.7</span></h2>
+        <h2 class="draft-title">🌐 オンライン対戦（最大3v3・6人） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 4.8</span></h2>
         <p class="draft-sub">6ケタのルームコードで最大6人まで対戦！空いた枠にはCPUが自動参戦します。<br><span style="font-size:11px;color:#94a3b8;">※ホストはチーム編成とCPU難易度を変更できます</span></p>
 
         <div class="online-grid">
@@ -1912,13 +1912,20 @@
 
         <!-- 6-player 3v3 Lobby Roster + Host Controls -->
         <div id="net-lobby-panel" class="hidden" style="margin-top:12px; padding:12px; border-radius:14px; background:rgba(15,23,42,0.75); border:1px solid rgba(148,163,184,0.28); text-align:left;">
-          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
             <div style="font-size:13px; font-weight:900; color:#fde047;">👥 ルームメンバー（最大6人・空き枠はCPU）</div>
             <div id="net-diff-wrap" style="display:flex; align-items:center; gap:6px; font-size:12px;">
               <span style="color:#cbd5e1; font-weight:700;">CPU強さ:</span>
               <button class="icon-btn net-diff-btn" data-diff="easy" style="padding:4px 9px; font-size:11px;">かんたん</button>
               <button class="icon-btn net-diff-btn" data-diff="normal" style="padding:4px 9px; font-size:11px;">ふつう</button>
               <button class="icon-btn net-diff-btn" data-diff="hard" style="padding:4px 9px; font-size:11px;">むずかしい</button>
+            </div>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; padding:7px 10px; border-radius:10px; background:rgba(30,41,59,0.75); border:1px solid rgba(148,163,184,0.22);">
+            <div id="net-mode-badge" style="font-size:12px; font-weight:900; color:#86efac;">🤝 プレイヤー vs CPU</div>
+            <div id="net-team-presets" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <button type="button" id="net-preset-coop" class="icon-btn" style="padding:4px 10px; font-size:11px; border-color:#4ade80; color:#bbf7d0; cursor:pointer;">🤝 全員同チーム(vs CPU)</button>
+              <button type="button" id="net-preset-pvp" class="icon-btn" style="padding:4px 10px; font-size:11px; border-color:#f472b6; color:#fbcfe8; cursor:pointer;">⚔️ 対人(均等分け)</button>
             </div>
           </div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
@@ -3955,7 +3962,7 @@
     // =========================================================================
     // GAME STATE
     // =========================================================================
-    const APP_VERSION = "4.7";
+    const APP_VERSION = "4.8";
     let selectedHeroId = "flamia";
     let rafId = null;
     let lastTime = 0;
@@ -4312,6 +4319,43 @@
         difficulty = diff;
         this.broadcastLobby();
       },
+      getMatchModeInfo() {
+        const blueH = this.slots.slice(0, 3).filter((s) => s.type !== "cpu").length;
+        const redH = this.slots.slice(3, 6).filter((s) => s.type !== "cpu").length;
+        const isCoop = (blueH > 0 && redH === 0) || (redH > 0 && blueH === 0);
+        const humanTeam = blueH > 0 ? "blue" : "red";
+        return { blueH, redH, isCoop, humanTeam, totalH: blueH + redH };
+      },
+      setCoopTeam(targetTeam = "blue") {
+        if (this.role !== "host") return;
+        const humans = this.slots
+          .filter((s) => s.type !== "cpu")
+          .map((s) => ({ type: s.type, peerId: s.peerId, name: s.name, heroId: s.heroId, locked: s.locked, rematch: s.rematch }));
+        this.initSlots();
+        const primary = targetTeam === "red" ? [3, 4, 5, 0, 1, 2] : [0, 1, 2, 3, 4, 5];
+        humans.forEach((h, i) => {
+          if (i < primary.length) Object.assign(this.slots[primary[i]], h);
+        });
+        if (humans.length > 3) {
+          this.setStatus("1チーム最大3人のため、4人目以降は相手チームに配置されました。");
+        } else {
+          this.setStatus(`🤝 プレイヤー全員（${humans.length}人）を${targetTeam === "red" ? "レッド" : "ブルー"}チームに編成しました（vs CPU）！`);
+        }
+        this.broadcastLobby();
+      },
+      balanceTeams() {
+        if (this.role !== "host") return;
+        const humans = this.slots
+          .filter((s) => s.type !== "cpu")
+          .map((s) => ({ type: s.type, peerId: s.peerId, name: s.name, heroId: s.heroId, locked: s.locked, rematch: s.rematch }));
+        this.initSlots();
+        const order = [0, 3, 1, 4, 2, 5];
+        humans.forEach((h, i) => {
+          if (i < order.length) Object.assign(this.slots[order[i]], h);
+        });
+        this.setStatus("⚔️ 参加プレイヤーをブルー／レッドに均等分けしました！");
+        this.broadcastLobby();
+      },
       swapSlotTeam(slotIdx) {
         if (this.role !== "host") return;
         const srcSlot = this.slots[slotIdx];
@@ -4339,14 +4383,30 @@
         const blueEl = document.getElementById("net-team-blue");
         const redEl = document.getElementById("net-team-red");
         const oppEl = document.getElementById("net-opp-hero");
+        const modeBadge = document.getElementById("net-mode-badge");
+        const presetWrap = document.getElementById("net-team-presets");
         if (!panel || !blueEl || !redEl) return;
         if (!this.role || this.slots.length !== 6) {
           panel.classList.add("hidden");
           return;
         }
         panel.classList.remove("hidden");
-        const humans = this.humanCount();
+        const info = this.getMatchModeInfo();
+        const humans = info.totalH;
         if (oppEl) oppEl.textContent = `参加プレイヤー: ${humans} / 6人（CPU ${6 - humans}体）`;
+        if (modeBadge) {
+          if (info.isCoop) {
+            const tName = info.humanTeam === "blue" ? "青" : "赤";
+            modeBadge.textContent = `🤝 プレイヤー vs CPU（${tName}チームにプレイヤー${humans}人）`;
+            modeBadge.style.color = "#86efac";
+          } else {
+            modeBadge.textContent = `⚔️ 対人バトル（青 ${info.blueH}人 vs 赤 ${info.redH}人 ＋ CPU）`;
+            modeBadge.style.color = "#fbcfe8";
+          }
+        }
+        if (presetWrap) {
+          presetWrap.style.display = this.role === "host" ? "flex" : "none";
+        }
 
         document.querySelectorAll(".net-diff-btn").forEach((btn) => {
           const d = btn.getAttribute("data-diff");
@@ -4362,8 +4422,9 @@
           const isMe = (this.role === "host" && s.type === "host") || (this.role === "guest" && this.peer && s.peerId === this.peer.id);
           const tag = s.type === "host" ? "👑" : (s.type === "guest" ? "🎮" : "🤖");
           const label = s.type === "cpu" ? "CPU" : `${s.name}${isMe ? " (あなた)" : ""}`;
+          const moveTxt = s.team === "blue" ? "→赤へ" : "←青へ";
           const swapBtn = (this.role === "host" && s.type !== "cpu")
-            ? `<button type="button" class="icon-btn net-swap-btn" data-swap-idx="${s.idx}" style="padding:3px 8px; font-size:11px; border-color:#fde047; color:#fef08a; cursor:pointer;">⇄移動</button>`
+            ? `<button type="button" class="icon-btn net-swap-btn" data-swap-idx="${s.idx}" style="padding:3px 8px; font-size:11px; border-color:#fde047; color:#fef08a; cursor:pointer;">${moveTxt}</button>`
             : "";
           return `<div style="display:flex; align-items:center; justify-content:space-between; gap:6px; padding:5px 8px; border-radius:8px; background:${isMe ? "rgba(250,204,21,0.16)" : "rgba(15,23,42,0.6)"}; border:1px solid ${isMe ? "rgba(250,204,21,0.55)" : "rgba(148,163,184,0.2)"}; font-size:12px;">
             <span style="font-weight:${s.type === "cpu" ? "600" : "800"}; color:${s.type === "cpu" ? "#94a3b8" : "#f8fafc"};">${tag} ${label}</span>
@@ -5051,7 +5112,8 @@
       if (trainBar) trainBar.classList.add("hidden");
       updateSynergyBar();
       updateHud();
-      showBanner(`🌐 オンライン3v3スタート！ あなたは${msg.myTeam === "blue" ? "青" : "赤"}チームです！`, 3.2);
+      const _gMode = net.getMatchModeInfo();
+      showBanner(_gMode.isCoop ? `🤝 オンライン協力バトル開始！ プレイヤー vs CPU（${msg.myTeam === "blue" ? "青" : "赤"}チーム）` : `🌐 オンライン3v3スタート！ あなたは${msg.myTeam === "blue" ? "青" : "赤"}チームです！`, 3.2);
       lastTime = performance.now();
       rafId = requestAnimationFrame(loop);
     }
@@ -7686,7 +7748,7 @@
       state.heroes.forEach((h) => { h.awaitingDraft = false; });
       net.myRematch = false;
       net.oppRematch = false;
-      if (net.active && net.conn && net.conn.open) {
+      if (net.active && (net.role === "host" ? net.hasOpenGuests() : (net.conn && net.conn.open))) {
         net.updateRematchUI();
       } else {
         ui.retryBtn.textContent = "もう一度バトル！";
@@ -10056,6 +10118,10 @@
       net.joinRoom(roomCodeInput.value);
     });
     document.getElementById("net-start-btn").addEventListener("click", () => net.sendStart());
+    const presetCoopBtn = document.getElementById("net-preset-coop");
+    if (presetCoopBtn) presetCoopBtn.addEventListener("click", () => { sfx.unlock(); net.setCoopTeam("blue"); });
+    const presetPvpBtn = document.getElementById("net-preset-pvp");
+    if (presetPvpBtn) presetPvpBtn.addEventListener("click", () => { sfx.unlock(); net.balanceTeams(); });
     document.getElementById("online-lock-btn").addEventListener("click", () => net.lockPick());
     document.querySelectorAll(".role-filter-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
