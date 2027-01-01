@@ -1792,7 +1792,7 @@
 
     <!-- Dedicated Full-Screen Title Screen -->
     <div id="splash-screen">
-      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 4.9</span></div>
+      <div class="splash-badge">3v3 SYNERGY MOBA ARENA · <span id="app-ver-badge">Ver. 5.0</span></div>
       <h1 class="splash-logo">⚡ シナジー・ユナイト</h1>
       <p class="splash-sub">3レーンを駆け抜け、ランダム3択のスキルを組み合わせて最強のシナジーを作ろう！</p>
       <div id="splash-trio" class="splash-trio"></div>
@@ -1890,7 +1890,7 @@
     <!-- Online 1v1 + CPU Room Modal (PeerJS P2P) -->
     <div id="online-modal" class="overlay hidden" style="z-index:48">
       <div class="modal-card" style="max-width:640px; max-height:92vh; overflow-y:auto;">
-        <h2 class="draft-title">🌐 オンライン対戦（最大3v3・6人） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 4.9</span></h2>
+        <h2 class="draft-title">🌐 オンライン対戦（最大3v3・6人） <span id="online-ver-badge" style="font-size:12px;color:#94a3b8;font-weight:700;vertical-align:middle;">Ver. 5.0</span></h2>
         <p class="draft-sub">6ケタのルームコードで最大6人まで対戦！空いた枠にはCPUが自動参戦します。<br><span style="font-size:11px;color:#94a3b8;">※ホストはチーム編成とCPU難易度を変更できます</span></p>
 
         <div class="online-grid">
@@ -3962,7 +3962,7 @@
     // =========================================================================
     // GAME STATE
     // =========================================================================
-    const APP_VERSION = "4.9";
+    const APP_VERSION = "5.0";
     let selectedHeroId = "flamia";
     let rafId = null;
     let lastTime = 0;
@@ -4939,8 +4939,9 @@
           rs: state.scores.red,
           h: hData, w: wData, g: gData, p: pData, o: oData, b: bData,
           z: state.zones.slice(0, 18).map((z) => [Math.round(z.x), Math.round(z.y), z.r, z.color]),
-          sl: state.slashes.slice(0, 12).map((s) => [Math.round(s.x), Math.round(s.y), Number((s.angle || 0).toFixed(2)), s.r || 48, s.color || "#fde047", Number((s.life || 0.1).toFixed(2)), Number((s.maxLife || 0.2).toFixed(2))]),
-          sw: state.shockwaves.slice(0, 8).map((w) => [Math.round(w.x), Math.round(w.y), Math.round(w.r), w.width || 10, w.color || "#fde047", Number((w.life || 0.2).toFixed(2)), Number((w.maxLife || 0.5).toFixed(2))]),
+          sl: state.slashes.slice(0, 12).map((s) => [Math.round(s.x), Math.round(s.y), Number((s.angle || 0).toFixed(2)), Math.round(s.r || 48), s.color || "#fde047", Number((s.life || 0.1).toFixed(2)), Number((s.maxLife || 0.2).toFixed(2)), Number((s.arc || 1.9).toFixed(2)), s.flip || 1, s.kind || "sweep", s.accent || "#fde047", s.evoLv || 0]),
+          sw: state.shockwaves.slice(0, 8).map((w) => [Math.round(w.x), Math.round(w.y), Math.round(w.r || 16), w.width || 10, w.color || "#fde047", Number((w.life || 0.2).toFixed(2)), Number((w.maxLife || 0.5).toFixed(2))]),
+          ar: (state.aoeRings || []).slice(0, 10).map((rg) => [Math.round(rg.x), Math.round(rg.y), Math.round(rg.r), rg.color || "#38bdf8", rg.isEnemy ? 1 : 0, Number((rg.life || 0.1).toFixed(2)), Number((rg.maxLife || 0.34).toFixed(2))]),
           lt: state.lightnings.slice(0, 8).map((l) => [Math.round(l.x1), Math.round(l.y1), Math.round(l.x2), Math.round(l.y2), Number((l.life || 0.1).toFixed(2)), l.color || "#fde047"]),
           cd: Number(state.countdown.toFixed(2)),
           sp: state.spurtAlerted ? 1 : 0,
@@ -4955,6 +4956,7 @@
               ...shared,
               gpd: this.guestPendingDrafts[s.peerId] || 0,
               grr: this.guestRerolls[s.peerId] || 0,
+              gdt: gh && gh.draftTimer !== undefined ? Number(gh.draftTimer.toFixed(1)) : 20,
               gsc: gh ? gh.synCounts : {},
               gcb: gh ? gh.combos : [],
               gps: gh ? gh.passives : {},
@@ -5019,10 +5021,16 @@
           state.zones = snap.z.map((arr) => ({ x: arr[0], y: arr[1], r: arr[2], color: arr[3] }));
         }
         if (Array.isArray(snap.sl)) {
-          state.slashes = snap.sl.map((arr) => ({ x: arr[0], y: arr[1], angle: arr[2], r: arr[3], color: arr[4], life: arr[5], maxLife: arr[6] }));
+          state.slashes = snap.sl.map((arr) => ({
+            x: arr[0], y: arr[1], angle: arr[2], r: arr[3], color: arr[4], life: arr[5], maxLife: arr[6] || 0.2,
+            arc: arr[7] || 1.9, flip: arr[8] || 1, kind: arr[9] || "sweep", accent: arr[10] || "#fde047", evoLv: arr[11] || 0,
+          }));
         }
         if (Array.isArray(snap.sw)) {
-          state.shockwaves = snap.sw.map((arr) => ({ x: arr[0], y: arr[1], r: arr[2], width: arr[3], color: arr[4], life: arr[5], maxLife: arr[6] }));
+          state.shockwaves = snap.sw.map((arr) => ({ x: arr[0], y: arr[1], r: arr[2], width: arr[3], color: arr[4], life: arr[5], maxLife: arr[6] || 0.5 }));
+        }
+        if (Array.isArray(snap.ar)) {
+          state.aoeRings = snap.ar.map((arr) => ({ x: arr[0], y: arr[1], r: arr[2], color: arr[3], isEnemy: arr[4] === 1, life: arr[5], maxLife: arr[6] || 0.34 }));
         }
         if (Array.isArray(snap.lt)) {
           state.lightnings = snap.lt.map((arr) => ({ x1: arr[0], y1: arr[1], x2: arr[2], y2: arr[3], life: arr[4], color: arr[5] }));
@@ -5032,6 +5040,7 @@
         if (snap.gpd !== undefined) state.pendingDrafts = snap.gpd;
         if (snap.grr !== undefined) state.rerollsLeft = snap.grr;
         if (state.player) {
+          if (snap.gdt !== undefined) state.player.draftTimer = snap.gdt;
           if (snap.gsc) state.player.synCounts = snap.gsc;
           if (Array.isArray(snap.gcb)) state.player.combos = snap.gcb;
           if (snap.gps) state.player.passives = snap.gps;
@@ -7756,7 +7765,15 @@
       for (let i = state.shockwaves.length - 1; i >= 0; i--) {
         const sw = state.shockwaves[i];
         sw.life -= dt;
-        sw.r += sw.speed * dt;
+        if (typeof sw.speed === "number" && Number.isFinite(sw.speed)) {
+          sw.r += sw.speed * dt;
+        } else if (typeof sw.maxR === "number" && Number.isFinite(sw.maxR)) {
+          if (sw.startR === undefined) sw.startR = sw.r || 12;
+          const prog = 1 - Math.max(0, sw.life / Math.max(0.05, sw.maxLife || 0.5));
+          sw.r = sw.startR + (sw.maxR - sw.startR) * prog;
+        } else {
+          sw.r += 320 * dt;
+        }
         if (sw.life <= 0) state.shockwaves.splice(i, 1);
       }
       if (state.aoeRings) {
